@@ -1,3 +1,5 @@
+import { runInNewContext } from 'node:vm';
+
 import { expect } from 'chai';
 import * as babel from '@babel/core';
 import { type NodePath } from '@babel/core';
@@ -401,8 +403,40 @@ describe('expressionMutantPlacer', () => {
         arrangeActAssert(
           ast,
           functionExpression,
-          /const bar =.*\(\(\) => { const bar = \(\) => {}; return bar; }\)\(\)/,
+          /const bar =.*\{ bar: \(\) => {} \}\.bar/,
         );
+      });
+
+      it('should not shadow the variable of an anonymous arrow function (#6313)', () => {
+        // Arrange
+        const ast = parseJS(
+          'let next = () => (next = () => "second", "first"); [next.name, next(), next()].join();',
+        );
+        const functionExpression =
+          findNodePath<babel.types.ArrowFunctionExpression>(
+            ast,
+            (p) =>
+              p.isArrowFunctionExpression() &&
+              p.parentPath.isVariableDeclarator(),
+          );
+        const mutant = createMutant({
+          id: '4',
+          original: functionExpression.node,
+          replacement: types.identifier('bar'),
+        });
+
+        // Act
+        expressionMutantPlacer.place(
+          functionExpression,
+          new Map([[mutant, mutant.applied(functionExpression.node)]]),
+        );
+        const result = runInNewContext(generator(ast).code, {
+          stryMutAct_9fa48: () => false,
+          stryCov_9fa48: () => true,
+        });
+
+        // Assert
+        expect(result).eq('next,first,second');
       });
     });
   });
