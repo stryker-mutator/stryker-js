@@ -50,7 +50,7 @@ export function resolveProjectReferencePath(reference: {
   const project = reference.path.replace(/\\/g, '/');
   return project.endsWith('.json')
     ? project
-    : `${project.replace(/\/+$/, '')}/tsconfig.json`;
+    : `${project.replace(/\/+$/, '')}${project ? '/' : ''}tsconfig.json`;
 }
 /**
  * A helper class that rewrites `references` and `extends` file paths if they end up falling outside of the sandbox.
