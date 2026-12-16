@@ -62,6 +62,14 @@ describe(MutationTestReportHelper.name, () => {
         expect(actualReport.thresholds).eq(testInjector.options.thresholds);
       });
 
+      it('should set the $schema url', async () => {
+        const [actualReport] = await actReportAll();
+        expect(actualReport).property(
+          '$schema',
+          'https://git.io/mutation-testing-schema',
+        );
+      });
+
       it('should set correct schema version', async () => {
         const [actualReport] = await actReportAll();
         expect(actualReport.schemaVersion).eq('1.0');

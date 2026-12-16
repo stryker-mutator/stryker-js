@@ -38,6 +38,8 @@ import { Project, FileSystem } from '../fs/index.js';
 import { TestCoverage } from '../mutants/index.js';
 import { UnexpectedExitHandler } from '../unexpected-exit-handler.js';
 
+const REPORT_SCHEMA_URL = 'https://git.io/mutation-testing-schema';
+
 const STRYKER_FRAMEWORK: Readonly<
   Pick<schema.FrameworkInformation, 'branding' | 'name' | 'version'>
 > = Object.freeze({
@@ -229,7 +231,7 @@ export class MutationTestReportHelper {
 
   private async mutationTestReport(
     results: readonly MutantResult[],
-  ): Promise<schema.MutationTestResult> {
+  ): Promise<schema.MutationTestResult & { $schema: string }> {
     // Mocha, jest and karma use test titles as test ids.
     // This can mean a lot of duplicate strings in the json report.
     // Therefore we remap the test ids here to numbers.
@@ -243,6 +245,7 @@ export class MutationTestReportHelper {
       ids?.map(remapTestId);
 
     return {
+      $schema: REPORT_SCHEMA_URL,
       files: await this.toFileResults(results, remapTestIds),
       schemaVersion: '1.0',
       thresholds: this.options.thresholds,
