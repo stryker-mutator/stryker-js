@@ -8,7 +8,7 @@
     "clean:reports": "rimraf reports stryker.log",
     "test:unit": "mocha",
     "verify": "mocha --no-config --no-package --timeout 60000 verify/verify.js",
-    "test": "pnpm run clean:reports && pnpm run verify",
+    "test": "npm run clean:reports && npm run verify",
     "//": "Stryker is run from verify.js directly"
   },
   "author": "",
