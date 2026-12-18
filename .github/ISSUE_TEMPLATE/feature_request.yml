@@ -7,7 +7,7 @@ body:
     id: area
     attributes:
       label: Area
-      description: Choose the area this issue is about. For example, choose Vitest for a Vitest issue, TypeScript for a TypeScript issue, or Mocha for a Mocha issue.
+      description: "Choose what this issue is about, for example Vitest, TypeScript, or Mocha. The matching `area: …` label is applied automatically after the issue is created."
       options:
         - Core
         - API
@@ -32,9 +32,9 @@ body:
     id: priority
     attributes:
       label: Priority
-      description: "Crash is the highest priority: Stryker crashes. High: a plugin stops working with a new version, for example a new Vitest version. Low: everything else."
+      description: "This selection is applied automatically to the Priority issue field after the issue is created. Urgent: Stryker crashes. High: a plugin stops working with a new version of its framework. Low: everything else."
       options:
-        - Crash
+        - Urgent
         - High
         - Low
     validations:
