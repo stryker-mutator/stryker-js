@@ -1,0 +1,61 @@
+name: Feature request
+description: Suggest an improvement to this project
+type: Feature
+labels: ['🚀 Feature request']
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Choose the area this issue is about. For example, choose Vitest for a Vitest issue, TypeScript for a TypeScript issue, or Mocha for a Mocha issue.
+      options:
+        - Core
+        - API
+        - Instrumenter
+        - Cucumber
+        - Jasmine
+        - Jest
+        - Karma
+        - Mocha
+        - TAP
+        - Vitest
+        - TypeScript
+        - Create Stryker
+        - Grunt
+        - Utilities
+        - Test helpers
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: "Crash is the highest priority: Stryker crashes. High: a plugin stops working with a new version, for example a new Vitest version. Low: everything else."
+      options:
+        - Crash
+        - High
+        - Low
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Is your feature request related to a problem?
+      description: Describe the problem you would like to solve.
+  - type: textarea
+    id: solution
+    attributes:
+      label: Describe the solution you'd like
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Describe alternatives you've considered
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add any other context or screenshots about the feature request here.
