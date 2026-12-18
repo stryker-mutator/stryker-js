@@ -33,34 +33,19 @@ const resolveMocha = async () => {
 
 const { mocha, require, mochaRoot } = await resolveMocha();
 
-/*
- * Mocha's cli internals are not part of its public api, so their file extension changes between major versions:
- * `.js` up to and including Mocha 11, `.cjs` since Mocha 12 turned the package into an ES module.
- */
+// Mocha's cli internals aren't public api: `.js` up to Mocha 11, `.cjs` since Mocha 12.
 async function loadMochaCliModule(name: string): Promise<any> {
-  for (const extension of ['.js', '.cjs', '.mjs']) {
-    const modulePath = path.join(
-      mochaRoot,
-      'lib',
-      'cli',
-      `${name}${extension}`,
+  const modulePath = ['.js', '.cjs']
+    .map((ext) => path.join(mochaRoot, 'lib', 'cli', `${name}${ext}`))
+    .find((candidate) => fs.existsSync(candidate));
+
+  if (!modulePath) {
+    throw new Error(
+      `Cannot find Mocha's "lib/cli/${name}" module in "${mochaRoot}". Please check if your Mocha version is supported.`,
     );
-
-    if (!fs.existsSync(modulePath)) {
-      continue;
-    }
-
-    if (extension === '.mjs') {
-      const module = await import(pathToFileURL(modulePath).href);
-      return module.default ?? module;
-    }
-
-    return require(modulePath);
   }
-
-  throw new Error(
-    `Cannot find Mocha's "lib/cli/${name}" module in "${mochaRoot}". Please check if your Mocha version is supported.`,
-  );
+  const module = await import(pathToFileURL(modulePath).href);
+  return module.default ?? module;
 }
 
 // https://github.com/mochajs/mocha/blob/master/lib/cli/run-helpers.js#L132
