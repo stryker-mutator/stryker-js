@@ -17,8 +17,8 @@
   "scripts": {
     "test": "c8 npm run test:all",
     "test:all": "npm run test:unit && npm run test:integration",
-    "test:unit": "mocha \"dist/test/unit/**/*.js\"",
-    "test:integration": "mocha --no-timeout \"dist/test/integration/**/*.js\"",
+    "test:unit": "mocha --config config/.mocharc.cjs \"dist/test/unit/**/*.js\"",
+    "test:integration": "mocha --config config/.mocharc.cjs --no-timeout \"dist/test/integration/**/*.js\"",
     "stryker": "node ../core/bin/stryker.js run"
   },
   "repository": {
@@ -55,7 +55,7 @@
   "devDependencies": {
     "@stryker-mutator/test-helpers": "workspace:*",
     "@types/node": "24.13.3",
-    "mocha": "11.8.0"
+    "mocha": "12.0.3"
   },
   "peerDependencies": {
     "@stryker-mutator/core": "workspace:*",
