@@ -6,7 +6,11 @@ import { expect } from 'chai';
 
 import { switchCaseMutantPlacer as sut } from '../../../src/mutant-placers/switch-case-mutant-placer.js';
 import { createMutant } from '../../helpers/factories.js';
-import { findNodePath, parseJS } from '../../helpers/syntax-test-helpers.js';
+import {
+  findNodePath,
+  parseJS,
+  parseTS,
+} from '../../helpers/syntax-test-helpers.js';
 
 const { types } = babel;
 
@@ -28,6 +32,76 @@ describe('switchCaseMutantPlacer', () => {
     it('should be true on a SwitchCase node', () => {
       const switchCase = findNodePath(
         parseJS('switch(foo) { case "bar": console.log("bar"); break; }'),
+        (p) => p.isSwitchCase(),
+      );
+      expect(sut.canPlace(switchCase)).true;
+    });
+
+    (
+      [
+        ['let', 'let bar = 1;'],
+        ['const', 'const bar = 1;'],
+        ['destructured', 'const { bar } = baz;'],
+        ['function', 'function bar() {}'],
+        ['class', 'class bar {}'],
+      ] as const
+    ).forEach(([description, declaration]) => {
+      it(`should be false when a ${description} declaration is used in another case`, () => {
+        const switchCase = findNodePath(
+          parseJS(
+            `switch(foo) { case 1: ${declaration} case 2: console.log(bar); }`,
+          ),
+          (p) => p.isSwitchCase(),
+        );
+        expect(sut.canPlace(switchCase)).false;
+      });
+    });
+
+    it('should be false when a declaration is used in an earlier case', () => {
+      const switchCase = findNodePath<babel.types.SwitchCase>(
+        parseJS(
+          'switch(foo) { case 1: qux = () => bar; break; case 2: let bar = 1; qux(); }',
+        ),
+        (p) => p.isSwitchCase() && p.key === 1,
+      );
+      expect(sut.canPlace(switchCase)).false;
+    });
+
+    it('should be false when a TypeScript enum is used in another case', () => {
+      const switchCase = findNodePath(
+        parseTS(
+          'switch(foo) { case 1: enum Bar { A } case 2: console.log(Bar.A); }',
+        ),
+        (p) => p.isSwitchCase(),
+      );
+      expect(sut.canPlace(switchCase)).false;
+    });
+
+    it('should be true when a declaration is only used in its own case', () => {
+      const switchCase = findNodePath(
+        parseJS(
+          'switch(foo) { case 1: let bar = 1; console.log(bar); break; case 2: console.log(baz); }',
+        ),
+        (p) => p.isSwitchCase(),
+      );
+      expect(sut.canPlace(switchCase)).true;
+    });
+
+    it('should be true when a `var` declaration is used in another case', () => {
+      const switchCase = findNodePath(
+        parseJS(
+          'switch(foo) { case 1: var bar = 1; case 2: console.log(bar); }',
+        ),
+        (p) => p.isSwitchCase(),
+      );
+      expect(sut.canPlace(switchCase)).true;
+    });
+
+    it('should be true when the declaration is nested in a block', () => {
+      const switchCase = findNodePath(
+        parseJS(
+          'switch(foo) { case 1: { let bar = 1; } case 2: console.log(bar); }',
+        ),
         (p) => p.isSwitchCase(),
       );
       expect(sut.canPlace(switchCase)).true;
