@@ -7,7 +7,7 @@ body:
     id: area
     attributes:
       label: Area
-      description: "Choose what this issue is about, for example Vitest, TypeScript, or Mocha. The matching `area: …` label is applied automatically after the issue is created."
+      description: "Choose what this issue is about, for example Vitest, TypeScript, or Mocha. Your selection is recorded in the issue body, then a workflow parses it and applies the matching `area: …` label after creation."
       options:
         - Core
         - API
@@ -32,7 +32,7 @@ body:
     id: priority
     attributes:
       label: Priority
-      description: "This selection is applied automatically to the Priority issue field after the issue is created. Urgent: Stryker crashes. High: a plugin stops working with a new version of its framework. Low: everything else."
+      description: "Your selection is recorded in the issue body, then a workflow parses it and updates the Priority issue field after creation. Urgent: Stryker crashes. High: a plugin stops working with a new version of its framework. Low: everything else."
       options:
         - Urgent
         - High
