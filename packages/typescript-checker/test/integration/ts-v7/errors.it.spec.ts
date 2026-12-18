@@ -3,6 +3,8 @@ import { fileURLToPath } from 'url';
 
 import { testInjector } from '@stryker-mutator/test-helpers';
 import { expect } from 'chai';
+import sinon from 'sinon';
+import { API } from '@typescript/native/sync';
 
 import { createTypescriptChecker } from '../../../src/index.js';
 import { NativeTypescriptChecker } from '../../../src/ts-native/native-typescript-checker.js';
@@ -41,12 +43,16 @@ describe('Typescript checker (native preview) errors', () => {
   }
 
   it('should reject initialization if initial compilation failed', async () => {
+    const close = sinon.spy(API.prototype, 'close', ['get']);
     const sut = createSut(
       resolveTestResource('errors', 'compile-error', 'tsconfig.json'),
     );
     await expect(sut.init()).rejectedWith(
       'Typescript error(s) found in dry run compilation: testResources/errors/compile-error/add.ts(2,3): error TS2322:',
     );
+    expect(close.get).calledOnce;
+    sut.dispose();
+    expect(close.get).calledOnce;
   });
 
   it('should reject initialization if tsconfig was invalid', async () => {
@@ -72,9 +78,13 @@ describe('Typescript checker (native preview) errors', () => {
   });
 
   it('should reject when the project uses project references', async () => {
+    const close = sinon.spy(API.prototype, 'close', ['get']);
     const sut = createSut(
       resolveTestResource('project-references', 'tsconfig.root.json'),
     );
     await expect(sut.init()).rejectedWith('Project references');
+    expect(close.get).calledOnce;
+    sut.dispose();
+    expect(close.get).calledOnce;
   });
 });

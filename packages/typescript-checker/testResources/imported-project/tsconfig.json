@@ -1,0 +1,5 @@
+{
+  "extends": "../single-project/tsconfig.json",
+  "compilerOptions": { "rootDir": ".." },
+  "files": ["consumer.ts"]
+}

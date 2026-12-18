@@ -1,12 +1,13 @@
 import { EOL } from 'os';
 import path from 'path';
 
-import type {
-  Diagnostic,
-  DiagnosticCategory,
-} from '@typescript/native/unstable/sync';
+import type { Diagnostic as StableDiagnostic } from '@typescript/native/sync';
+import type { Diagnostic as PreviewDiagnostic } from 'typescript-7-0/unstable/sync';
 import { PositionConverter } from './position-converter.js';
 import { toPosixFileName } from '../tsconfig-helpers.js';
+
+type Diagnostic = StableDiagnostic | PreviewDiagnostic;
+
 /**
  * A located version of a diagnostic reported by the native TypeScript compiler (TypeScript 7).
  * Locations are resolved eagerly, because diagnostic positions refer to in-memory (mutated)
@@ -24,7 +25,7 @@ export interface NativeDiagnostic {
  * Mirrors `DiagnosticCategory.Error` of the TypeScript 7 API.
  * The value is inlined here because @typescript/native is imported type-only (it is an optional dependency).
  */
-export const diagnosticCategoryError = 1 as DiagnosticCategory.Error;
+export const diagnosticCategoryError = 1 as Diagnostic['category'];
 
 /**
  * Converts a diagnostic of the native TypeScript compiler to a located {@link NativeDiagnostic}.

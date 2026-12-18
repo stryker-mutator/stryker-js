@@ -1,29 +1,40 @@
-import { createRequire } from 'module';
-import path from 'path';
-import { pathToFileURL } from 'url';
+import semver from 'semver';
+import ts from 'typescript';
 
-export type TypeScriptNativeSyncApi =
-  typeof import('@typescript/native/unstable/sync');
+// Keep both APIs optional. Importing the checker must also work with classic TypeScript.
+export const nativeModuleLoader = {
+  async importModule(specifier: string): Promise<unknown> {
+    return import(specifier);
+  },
+};
 
-/**
- * Loads the (unstable) sync API of the native TypeScript compiler preview (TypeScript 7).
- * Users are expected to have installed it under the "typescript7" alias:
- * `npm install --save-dev typescript7@npm:typescript@latest`
- */
-export async function loadTypescriptNative(): Promise<TypeScriptNativeSyncApi> {
+export async function loadTypescriptNative(version = ts.version) {
+  const direct = semver.gte(version, '7.1.0');
+  const name = direct ? 'typescript' : '@typescript/native';
   try {
-    return await import('@typescript/native/unstable/sync');
-  } catch {
-    try {
-      // Fall back to resolving from the current working directory (the project under test)
-      const require = createRequire(path.resolve('package.json'));
-      return (await import(
-        pathToFileURL(require.resolve('typescript/native/unstable/sync')).href
-      )) as TypeScriptNativeSyncApi;
-    } catch {
-      throw new Error(
-        'Could not load the native TypeScript compiler preview (tried to load "typescript/native/unstable/sync"). In order to use "typescriptChecker": { "experimentalNativePreview": true }, please install TypeScript 7 under the "typescript7" alias: `npm install --save-dev typescript7@npm:typescript@latest`',
-      );
+    if (!direct) {
+      const native = (await nativeModuleLoader.importModule(
+        '@typescript/native',
+      )) as typeof import('@typescript/native');
+      if (semver.satisfies(native.version, '~7.0.0')) {
+        const { API } = (await nativeModuleLoader.importModule(
+          '@typescript/native/unstable/sync',
+        )) as typeof import('typescript-7-0/unstable/sync');
+        return { kind: 'preview', API } as const;
+      }
     }
+
+    const { API } = (await nativeModuleLoader.importModule(
+      `${name}/sync`,
+    )) as typeof import('@typescript/native/sync');
+    const { createFileSystemLayer } = (await nativeModuleLoader.importModule(
+      `${name}/fs`,
+    )) as typeof import('@typescript/native/fs');
+    return { kind: 'stable', API, createFileSystemLayer } as const;
+  } catch (cause) {
+    throw new Error(
+      `Could not load the native TypeScript compiler from "${name}". Install TypeScript 7.1 directly or install it alongside classic TypeScript with "npm install --save-dev @typescript/native@npm:typescript@7.1.2".`,
+      { cause },
+    );
   }
 }

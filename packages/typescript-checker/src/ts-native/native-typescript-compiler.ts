@@ -1,19 +1,18 @@
 import fs from 'fs';
 import path from 'path';
 
-import type { API } from '@typescript/native/unstable/sync';
+import type { API, Snapshot } from '@typescript/native/sync';
+import type {
+  API as PreviewAPI,
+  Snapshot as PreviewSnapshot,
+} from 'typescript-7-0/unstable/sync';
 import ts from 'typescript';
 import { propertyPath } from '@stryker-mutator/util';
 import { Mutant, StrykerOptions } from '@stryker-mutator/api/core';
 import { Logger } from '@stryker-mutator/api/logging';
 import { tokens, commonTokens } from '@stryker-mutator/api/plugin';
 
-import {
-  determineBuildModeEnabled,
-  overrideOptions,
-  retrieveReferencedProjects,
-  toPosixFileName,
-} from '../tsconfig-helpers.js';
+import { overrideOptions, toPosixFileName } from '../tsconfig-helpers.js';
 import * as pluginTokens from '../plugin-tokens.js';
 
 import { loadTypescriptNative } from './load-typescript-native.js';
@@ -22,15 +21,18 @@ import {
   NativeDiagnostic,
   toNativeDiagnostic,
 } from './native-diagnostic.js';
+import { PositionConverter } from './position-converter.js';
 import { NativeFileSystem } from './native-file-system.js';
 
-/**
- * An in-memory type checker implementation that uses the (unstable) API of
- * the native TypeScript compiler preview (TypeScript 7, a.k.a. tsgo).
- *
- * Only "single project" mode is supported, project references (`--build` mode)
- * are not supported (yet) by the native compiler API.
- */
+type Session =
+  | { kind: 'preview'; api: PreviewAPI; previousFile?: string }
+  | {
+      kind: 'stable';
+      api: API;
+      baseline: Snapshot;
+    };
+
+/** Native checking is opt-in and supports one project at a time. */
 export class NativeTypescriptCompiler {
   public static inject = tokens(
     commonTokens.logger,
@@ -39,8 +41,7 @@ export class NativeTypescriptCompiler {
   );
 
   private readonly tsconfigFile: string;
-  private api: API | undefined;
-  private lastMutants: Mutant[] = [];
+  private session?: Session;
 
   constructor(
     private readonly log: Logger,
@@ -57,58 +58,100 @@ export class NativeTypescriptCompiler {
    */
   public async init(): Promise<NativeDiagnostic[]> {
     this.guardTSConfigFileExists();
-    this.guardNoProjectReferences();
-    const { API } = await loadTypescriptNative();
-    this.api = new API({
-      fs: this.fs.tsFileSystem,
-      cwd: process.cwd(),
-    });
-    await this.#adjustTSConfigFile();
-
+    const native = await loadTypescriptNative();
     this.log.debug(
-      'Started the native TypeScript compiler on project "%s"',
+      'Starting the native TypeScript compiler on project "%s"',
       this.tsconfigFile,
     );
-    return this.checkSnapshot();
-  }
-
-  async #adjustTSConfigFile(fileName = this.options.tsconfigFile) {
-    const parsedConfig = ts.parseConfigFileTextToJson(
-      toPosixFileName(fileName),
-      await fs.promises.readFile(fileName, 'utf-8'),
-    );
-    if (parsedConfig.error) {
-      return; // let the ts compiler deal with this error
-    } else {
-      for (const referencedProject of retrieveReferencedProjects(
-        parsedConfig,
-        path.dirname(fileName),
-      )) {
-        await this.#adjustTSConfigFile(referencedProject);
-      }
-      const options = overrideOptions(parsedConfig, /*buildMode*/ false);
-      await this.fs.markProjectFile(fileName, options);
+    if (native.kind === 'preview') {
+      const config = ts.readConfigFile(this.tsconfigFile, ts.sys.readFile);
+      await this.adjustConfig(config);
+      const api = new native.API({
+        fs: this.fs.tsFileSystem,
+        cwd: process.cwd(),
+      });
+      this.session = { kind: 'preview', api };
+      return this.checkPreview(api);
     }
+
+    const api = new native.API({ cwd: process.cwd() });
+    try {
+      await this.adjustConfig(api.readConfigFile(this.tsconfigFile));
+      const baseline = api.createSnapshot({
+        openProjects: [this.tsconfigFile],
+        fileSystem: native.createFileSystemLayer([...this.fs.projectFiles]),
+      });
+      this.session = { kind: 'stable', api, baseline };
+    } catch (error) {
+      api.close();
+      throw error;
+    }
+
+    // A file can enter the program through an import without being a root file.
+    // Determine membership once, before any mutation changes imports.
+    const { baseline } = this.session;
+    for (const project of baseline.getProjects()) {
+      const sources = project.program
+        .getSourceFileNames()
+        .filter(
+          (file) =>
+            !/\.d\.[cm]?ts$/i.test(file) &&
+            !toPosixFileName(file).includes('/node_modules/'),
+        );
+      await Promise.all(sources.map((file) => this.fs.markProjectFile(file)));
+    }
+    return this.diagnostics(baseline);
   }
 
-  /**
-   * Type checks the project with the provided mutants applied (and previous mutants reverted)
-   * @param mutants The mutants to apply before type checking
-   */
-  public async check(mutants: Mutant[]): Promise<NativeDiagnostic[]> {
-    const changedFiles = new Set(
-      [...this.lastMutants, ...mutants].map((mutant) =>
-        toPosixFileName(path.resolve(mutant.fileName)),
-      ),
+  private async adjustConfig(parsed: { config?: unknown; error?: unknown }) {
+    if (parsed.error) {
+      return; // Let the compiler report the original configuration diagnostic.
+    }
+    const { config } = parsed;
+    if (config && typeof config === 'object' && 'references' in config) {
+      throw new Error(
+        `Project references (in "${this.tsconfigFile}") are not supported with "typescriptChecker": { "experimentalNativePreview": true }. Please configure a tsconfig file without "references", or disable the native preview.`,
+      );
+    }
+    await this.fs.markProjectFile(
+      this.tsconfigFile,
+      overrideOptions(parsed, false),
     );
-    this.lastMutants.forEach((mutant) =>
-      this.fs.restore(path.resolve(mutant.fileName)),
-    );
-    mutants.forEach((mutant) =>
-      this.fs.mutate({ ...mutant, fileName: path.resolve(mutant.fileName) }),
-    );
-    this.lastMutants = mutants;
-    return Promise.resolve(this.checkSnapshot([...changedFiles]));
+  }
+
+  public async check(mutant: Mutant): Promise<NativeDiagnostic[]> {
+    const session = this.session!;
+    const change = { ...mutant, fileName: path.resolve(mutant.fileName) };
+    if (session.kind === 'stable') {
+      const [file, text] = this.fs.mutation(change);
+      const errors: NativeDiagnostic[] = [];
+      // TypeScript updates the program from the clean baseline and disposes
+      // the temporary snapshot as soon as this synchronous callback returns.
+      session.api.runWithTemporaryFileUpdate(
+        session.baseline,
+        file,
+        text,
+        (snapshot) => {
+          errors.push(
+            ...this.diagnostics(snapshot, {
+              file,
+              positions: new PositionConverter(text),
+            }),
+          );
+        },
+      );
+      return errors;
+    }
+
+    const file = toPosixFileName(change.fileName);
+    const changedFiles = new Set([file]);
+    if (session.previousFile) {
+      this.fs.restore(session.previousFile);
+      changedFiles.add(session.previousFile);
+    }
+    this.fs.mutate(change);
+    session.previousFile = file;
+    return this.checkPreview(session.api, [...changedFiles]);
   }
 
   /**
@@ -119,45 +162,59 @@ export class NativeTypescriptCompiler {
   }
 
   public dispose(): void {
-    this.api?.close();
+    const session = this.session;
+    this.session = undefined;
+    if (session?.kind === 'stable') {
+      session.baseline.dispose();
+    }
+    session?.api.close();
   }
 
-  private async checkSnapshot(
-    changedFiles?: string[],
-  ): Promise<NativeDiagnostic[]> {
-    const snapshot = this.api!.updateSnapshot({
+  private async checkPreview(api: PreviewAPI, changedFiles?: string[]) {
+    const snapshot = api.updateSnapshot({
       openProject: this.tsconfigFile,
       fileChanges: changedFiles && { changed: changedFiles },
     });
     try {
-      const diagnostics: NativeDiagnostic[] = [];
       for (const project of snapshot.getProjects()) {
         await Promise.all(
-          project.rootFiles.map((rootFile) =>
-            this.fs.markProjectFile(rootFile),
-          ),
-        );
-        diagnostics.push(
-          ...[
-            ...project.program.getConfigFileParsingDiagnostics(),
-            ...project.program.getSyntacticDiagnostics(),
-            ...project.program.getSemanticDiagnostics(),
-          ]
-            .filter(
-              (diagnostic) => diagnostic.category === diagnosticCategoryError,
-            )
-            .map((diagnostic) =>
-              toNativeDiagnostic(
-                diagnostic,
-                this.fs.getPositionConverter(diagnostic.fileName),
-              ),
-            ),
+          project.rootFiles.map((file) => this.fs.markProjectFile(file)),
         );
       }
-      return diagnostics;
+      return this.diagnostics(snapshot);
     } finally {
       snapshot.dispose();
     }
+  }
+
+  private diagnostics(
+    snapshot: Snapshot | PreviewSnapshot,
+    change?: { file: string; positions: PositionConverter },
+  ): NativeDiagnostic[] {
+    const diagnostics: NativeDiagnostic[] = [];
+    for (const project of snapshot.getProjects()) {
+      diagnostics.push(
+        ...[
+          ...project.program.getConfigFileParsingDiagnostics(),
+          ...project.program.getSyntacticDiagnostics(),
+          ...project.program.getSemanticDiagnostics(),
+        ]
+          .filter(
+            (diagnostic) => diagnostic.category === diagnosticCategoryError,
+          )
+          .map((diagnostic) =>
+            toNativeDiagnostic(
+              diagnostic,
+              change &&
+                diagnostic.fileName &&
+                toPosixFileName(diagnostic.fileName) === change.file
+                ? change.positions
+                : this.fs.getPositionConverter(diagnostic.fileName),
+            ),
+          ),
+      );
+    }
+    return diagnostics;
   }
 
   private guardTSConfigFileExists() {
@@ -166,14 +223,6 @@ export class NativeTypescriptCompiler {
         `The tsconfig file does not exist at: "${path.resolve(
           this.tsconfigFile,
         )}". Please configure the tsconfig file in your stryker.conf file using "${propertyPath<StrykerOptions>()('tsconfigFile')}"`,
-      );
-    }
-  }
-
-  private guardNoProjectReferences() {
-    if (determineBuildModeEnabled(this.tsconfigFile)) {
-      throw new Error(
-        `Project references (in "${this.tsconfigFile}") are not (yet) supported in combination with "typescriptChecker": { "experimentalNativePreview": true }. Please configure a tsconfig file without "references", or disable the native preview.`,
       );
     }
   }

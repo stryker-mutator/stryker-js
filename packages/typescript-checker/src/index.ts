@@ -8,7 +8,10 @@ export const strykerPlugins = [
   declareFactoryPlugin(PluginKind.Checker, 'typescript', create),
 ];
 
-export const createTypescriptChecker = create;
+// Expose the plugin contract without pulling the classic compiler's types
+// into the declarations consumed by TypeScript 7 projects.
+export const createTypescriptChecker: (typeof strykerPlugins)[number]['factory'] =
+  create;
 
 export const strykerValidationSchema: typeof import('../schema/typescript-checker-options.json') =
   JSON.parse(

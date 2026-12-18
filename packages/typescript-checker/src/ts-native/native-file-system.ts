@@ -1,6 +1,6 @@
 import fs from 'fs';
 
-import type { FileSystem } from '@typescript/native/unstable/fs';
+import type { FileSystem } from 'typescript-7-0/unstable/fs';
 import { Mutant } from '@stryker-mutator/api/core';
 import { Logger } from '@stryker-mutator/api/logging';
 import { tokens, commonTokens } from '@stryker-mutator/api/plugin';
@@ -75,6 +75,12 @@ export class NativeFileSystem {
   public mutate(
     mutant: Pick<Mutant, 'fileName' | 'location' | 'replacement'>,
   ): void {
+    this.#overrides.set(...this.mutation(mutant));
+  }
+
+  public mutation(
+    mutant: Pick<Mutant, 'fileName' | 'location' | 'replacement'>,
+  ): readonly [string, string] {
     const fileName = toPosixFileName(mutant.fileName);
     const originalContent = this.#projectFiles.get(fileName);
     if (!originalContent) {
@@ -84,10 +90,10 @@ export class NativeFileSystem {
     }
     const start = positionToOffset(originalContent, mutant.location.start);
     const end = positionToOffset(originalContent, mutant.location.end);
-    this.#overrides.set(
+    return [
       fileName,
       `${originalContent.substring(0, start)}${mutant.replacement}${originalContent.substring(end)}`,
-    );
+    ];
   }
 
   /**

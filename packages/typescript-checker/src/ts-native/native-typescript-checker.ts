@@ -11,11 +11,10 @@ import { NativeTypescriptCompiler } from './native-typescript-compiler.js';
 
 /**
  * An experimental type checker implementation that uses the native TypeScript
- * compiler preview (TypeScript 7) to validate type errors of mutants.
+ * compiler (TypeScript 7) to validate mutants.
  *
- * The native compiler API does not (yet) expose the dependency graph between files,
- * so mutants are always checked one-by-one. This is slower, but also more accurate,
- * since a reported error always belongs to the single mutant that is checked.
+ * Check one mutant at a time so we can attribute errors in dependent files
+ * to the change that caused them.
  */
 export class NativeTypescriptChecker implements Checker {
   public static inject = tokens(commonTokens.logger, pluginTokens.tsCompiler);
@@ -30,13 +29,18 @@ export class NativeTypescriptChecker implements Checker {
    */
   public async init(): Promise<void> {
     this.logger.info(
-      'Using the experimental native TypeScript compiler preview (TypeScript 7) for type checking.',
+      'Using the experimental native TypeScript checker (TypeScript 7).',
     );
-    const errors = await this.tsCompiler.init();
-    if (errors.length) {
-      throw new Error(
-        `Typescript error(s) found in dry run compilation: ${formatDiagnostics(errors)}`,
-      );
+    try {
+      const errors = await this.tsCompiler.init();
+      if (errors.length) {
+        throw new Error(
+          `Typescript error(s) found in dry run compilation: ${formatDiagnostics(errors)}`,
+        );
+      }
+    } catch (error) {
+      this.dispose();
+      throw error;
     }
   }
 
@@ -82,7 +86,7 @@ export class NativeTypescriptChecker implements Checker {
     if (!this.tsCompiler.isProjectFile(mutant.fileName)) {
       return { status: CheckStatus.Passed };
     }
-    const errors = await this.tsCompiler.check([mutant]);
+    const errors = await this.tsCompiler.check(mutant);
     if (errors.length) {
       return {
         status: CheckStatus.CompileError,
