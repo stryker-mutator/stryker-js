@@ -10,6 +10,7 @@ const settings = JSON.parse(
   ),
 );
 settings.dashboard.module = import.meta.url.split('/').at(-2);
+settings.mochaOptions.config = 'config/.mocharc.cjs';
 /**
  * @type {import('../api/dist/src/core/index.js').PartialStrykerOptions}
  */
