@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and answers
+    url: https://github.com/stryker-mutator/stryker-js/discussions/new?category=q-a
+    about: Ask questions about Stryker in GitHub Discussions.
