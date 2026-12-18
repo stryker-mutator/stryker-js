@@ -1,0 +1,60 @@
+name: Issue priority
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+
+jobs:
+  set-priority:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const prioritySection = (issue.body ?? '')
+              .split(/^### Priority\s*$/m)[1]
+              ?.split(/^### /m, 1)[0]
+              ?.trim();
+            const priorityByResponse = {
+              Crash: 'Urgent',
+              Urgent: 'Urgent',
+              High: 'High',
+              Low: 'Low',
+            };
+            const priority = Object.hasOwn(priorityByResponse, prioritySection)
+              ? priorityByResponse[prioritySection]
+              : undefined;
+
+            if (!priority) {
+              core.info('No recognized Priority selection; leaving the issue field unchanged.');
+              return;
+            }
+
+            const issueFieldId = 3356344;
+            const { owner, repo } = context.repo;
+            const issueNumber = issue.number;
+            const { data: fieldValues } = await github.request(
+              'GET /repos/{owner}/{repo}/issues/{issue_number}/issue-field-values',
+              { owner, repo, issue_number: issueNumber },
+            );
+
+            if (fieldValues.some((field) => Number(field.issue_field_id) === issueFieldId)) {
+              core.info('Priority is already set; preserving the existing value.');
+              return;
+            }
+
+            // GitHub docs do not confirm whether GITHUB_TOKEN with issues: write can write issue field values.
+            // If this gets a 403, configure a PAT or GitHub App token as ISSUE_FIELD_TOKEN and use it here.
+            await github.request(
+              'POST /repos/{owner}/{repo}/issues/{issue_number}/issue-field-values',
+              {
+                owner,
+                repo,
+                issue_number: issueNumber,
+                issue_field_values: [{ field_id: issueFieldId, value: priority }],
+              },
+            );
