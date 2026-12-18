@@ -11,7 +11,7 @@ This plugin enables type checking on mutants, so you won't have to waste time on
 👽 Type check each mutant. Invalid mutants will be marked as `CompileError` in your Stryker report.<br />
 🧒 Easy to setup, only your `tsconfig.json` file is needed.<br />
 🔢 Type check is done in-memory, no side effects on disk.<br />
-🎁 Support for both single typescript projects as well as projects with project references (`--build` mode).
+🎁 Check single projects with either checker, or use the classic checker for project references (`--build` mode).
 
 ## Install
 
@@ -41,7 +41,7 @@ You can configure the typescript checker in the `stryker.config.json` (or `stryk
 
 Default: `'tsconfig.json'`
 
-The path to your [tsconfig](https://www.typescriptlang.org/docs/handbook/tsconfig-json.html). Project references _are supported_, `--build` mode will be enabled automatically when references are found in your tsconfig.json file.
+The path to your [tsconfig](https://www.typescriptlang.org/docs/handbook/tsconfig-json.html). The classic checker enables `--build` mode automatically when it finds project references in your tsconfig.json file.
 
 _Note: the following compiler options are always overridden by @stryker-mutator/typescript-checker to avoid false positives. See [issue 391](https://github.com/stryker-mutator/stryker-js/issues/391#issue-259829320) for more information on this_
 
@@ -54,6 +54,39 @@ _Note: the following compiler options are always overridden by @stryker-mutator/
   }
 }
 ```
+
+### `typescriptChecker.experimentalNativePreview` [`boolean`]
+
+Default: `false`
+
+The native checker requires TypeScript `>=7.1.0 <8` and a single project. Enable it in `stryker.config.json`.
+
+```json
+{
+  "checkers": ["typescript"],
+  "typescriptChecker": {
+    "experimentalNativePreview": true
+  }
+}
+```
+
+If your project already uses a supported TypeScript version directly, no alias is required.
+To install it directly, run the following command.
+
+```bash
+npm install --save-dev typescript@7.1.2
+```
+
+If other tools still need the classic TypeScript API, keep your existing `typescript` dependency and install the native compiler under the `@typescript/native` alias.
+If you used the TypeScript 7.0 preview, run the same command to upgrade the alias. Your Stryker configuration stays the same.
+
+```bash
+npm install --save-dev @typescript/native@npm:typescript@7.1.2
+```
+
+The native checker checks one mutant at a time so it can identify the change that caused an error in another file.
+It ignores `prioritizePerformanceOverAccuracy`. It does not support project references.
+For projects that need references, use the classic checker with TypeScript 6 or earlier.
 
 ### `typescriptChecker.prioritizePerformanceOverAccuracy` [`boolean`]
 

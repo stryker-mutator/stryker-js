@@ -6,16 +6,14 @@ import { split } from '@stryker-mutator/util';
 
 import * as pluginTokens from '../plugin-tokens.js';
 
-import { formatDiagnostics } from './native-diagnostic.js';
 import { NativeTypescriptCompiler } from './native-typescript-compiler.js';
 
 /**
  * An experimental type checker implementation that uses the native TypeScript
- * compiler preview (TypeScript 7) to validate type errors of mutants.
+ * compiler (TypeScript 7.1+) to validate mutants.
  *
- * The native compiler API does not (yet) expose the dependency graph between files,
- * so mutants are always checked one-by-one. This is slower, but also more accurate,
- * since a reported error always belongs to the single mutant that is checked.
+ * Check one mutant at a time so we can attribute errors in dependent files
+ * to the change that caused them.
  */
 export class NativeTypescriptChecker implements Checker {
   public static inject = tokens(commonTokens.logger, pluginTokens.tsCompiler);
@@ -30,13 +28,18 @@ export class NativeTypescriptChecker implements Checker {
    */
   public async init(): Promise<void> {
     this.logger.info(
-      'Using the experimental native TypeScript compiler preview (TypeScript 7) for type checking.',
+      'Using the experimental native TypeScript checker (TypeScript 7.1+).',
     );
-    const errors = await this.tsCompiler.init();
-    if (errors.length) {
-      throw new Error(
-        `Typescript error(s) found in dry run compilation: ${formatDiagnostics(errors)}`,
-      );
+    try {
+      const errors = await this.tsCompiler.init();
+      if (errors) {
+        throw new Error(
+          `Typescript error(s) found in dry run compilation: ${errors}`,
+        );
+      }
+    } catch (error) {
+      this.dispose();
+      throw error;
     }
   }
 
@@ -46,12 +49,12 @@ export class NativeTypescriptChecker implements Checker {
    * Mutants are checked one at a time, so reported errors always belong to the mutant being checked.
    * @param mutants The mutants to check
    */
-  public async check(mutants: Mutant[]): Promise<Record<string, CheckResult>> {
+  public check(mutants: Mutant[]): Promise<Record<string, CheckResult>> {
     const result: Record<string, CheckResult> = {};
     for (const mutant of mutants) {
-      result[mutant.id] = await this.checkSingle(mutant);
+      result[mutant.id] = this.checkSingle(mutant);
     }
-    return result;
+    return Promise.resolve(result);
   }
 
   /**
@@ -78,15 +81,15 @@ export class NativeTypescriptChecker implements Checker {
     this.tsCompiler.dispose();
   }
 
-  private async checkSingle(mutant: Mutant): Promise<CheckResult> {
+  private checkSingle(mutant: Mutant): CheckResult {
     if (!this.tsCompiler.isProjectFile(mutant.fileName)) {
       return { status: CheckStatus.Passed };
     }
-    const errors = await this.tsCompiler.check([mutant]);
-    if (errors.length) {
+    const errors = this.tsCompiler.check(mutant);
+    if (errors) {
       return {
         status: CheckStatus.CompileError,
-        reason: formatDiagnostics(errors),
+        reason: errors,
       };
     }
     return { status: CheckStatus.Passed };

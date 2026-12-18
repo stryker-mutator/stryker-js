@@ -33,6 +33,11 @@ const LOW_EMIT_OPTIONS_FOR_PROJECT_REFERENCES: Readonly<
 });
 
 export function guardTSVersion(version = ts.version): void {
+  if (semver.gte(version, '7.0.0')) {
+    throw new Error(
+      'The classic TypeScript checker requires TypeScript 6 or earlier. For a single project with TypeScript 7.1, enable "typescriptChecker": { "experimentalNativePreview": true }.',
+    );
+  }
   if (!semver.satisfies(version, '>=3.6', { includePrerelease: true })) {
     throw new Error(
       `@stryker-mutator/typescript-checker only supports typescript@3.6 or higher. Found typescript@${version}`,

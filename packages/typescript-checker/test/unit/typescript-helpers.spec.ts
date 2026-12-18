@@ -239,6 +239,9 @@ describe('typescript-helpers', () => {
   });
 
   describe(guardTSVersion.name, () => {
+    it('should explain how to enable the native checker with TypeScript 7.1', () => {
+      expect(() => guardTSVersion('7.1.2')).throws('experimentalNativePreview');
+    });
     it('should throw if typescript@3.5.0', () => {
       expect(guardTSVersion.bind(undefined, '3.5.0')).throws(
         '@stryker-mutator/typescript-checker only supports typescript@3.6 or higher. Found typescript@3.5.0',
