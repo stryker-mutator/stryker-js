@@ -74,7 +74,7 @@ describe('html-parser', () => {
       const parsed = await parse(html, 'index.html', contextStub);
 
       // Assert
-      expect(parsed.root.scripts[0].offset!.column).eq(74);
+      expect(parsed.root.scripts[0].offset!.column).eq(12);
       expect(parsed.root.scripts[0].offset!.line).eq(4);
       expect(parsed.root.scripts[0].root.start).eq(74);
       expect(parsed.root.scripts[0].root.end).eq(111);
@@ -168,9 +168,9 @@ describe('html-parser', () => {
       </body>
       </html>`;
       const expectedAsts = [
-        createJSAst({ rawContent: script1, offset: { line: 3, column: 41 } }),
-        createJSAst({ rawContent: script2, offset: { line: 4, column: 74 } }),
-        createJSAst({ rawContent: script3, offset: { line: 5, column: 107 } }),
+        createJSAst({ rawContent: script1, offset: { line: 3, column: 14 } }),
+        createJSAst({ rawContent: script2, offset: { line: 4, column: 14 } }),
+        createJSAst({ rawContent: script3, offset: { line: 5, column: 14 } }),
       ];
       contextStub.parse
         .withArgs(script1, sinon.match.any)

@@ -7,6 +7,7 @@ import {
   locationIncluded,
   locationOverlaps,
   placeHeaderIfNeeded,
+  type SourceLocationInFile,
 } from '../util/syntax-helpers.js';
 import { ScriptFormat } from '../syntax/index.js';
 import {
@@ -200,7 +201,7 @@ export const transformBabel: AstTransformer<ScriptFormat> = (
       !mutateDescription ||
       (Array.isArray(mutateDescription) &&
         mutateDescription.every(
-          (range) => !locationOverlaps(range, path.node.loc!),
+          (range) => !locationOverlaps(range, toFileLocation(path.node.loc!)),
         ))
     );
   }
@@ -210,9 +211,28 @@ export const transformBabel: AstTransformer<ScriptFormat> = (
       mutateDescription === true ||
       (Array.isArray(mutateDescription) &&
         mutateDescription.some((range) =>
-          locationIncluded(range, path.node.loc!),
+          locationIncluded(range, toFileLocation(path.node.loc!)),
         ))
     );
+  }
+
+  /**
+   * Scripts embedded in html, vue or svelte files are parsed separately, so their node locations
+   * are relative to the start of the script. Translate them to locations in the file, so they can
+   * be compared with the mutate ranges (babel line numbers: 1-based lines, 0-based columns).
+   */
+  function toFileLocation(loc: SourceLocationInFile): SourceLocationInFile {
+    if (!offset) {
+      return loc;
+    }
+    const toFilePosition = ({
+      line,
+      column,
+    }: SourceLocationInFile['start']) => ({
+      line: line + offset.line,
+      column: column + (line === 1 ? offset.column : 0),
+    });
+    return { start: toFilePosition(loc.start), end: toFilePosition(loc.end) };
   }
 
   /**
