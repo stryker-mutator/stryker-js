@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [10.2.0](https://github.com/stryker-mutator/stryker-js/compare/v10.1.1...v10.2.0) (2026-12-18)
+
+### Bug Fixes
+
+- **mocha-runner:** load mocha cli internals correctly up to v12 ([#6205](https://github.com/stryker-mutator/stryker-js/issues/6205)) ([1fc9e72](https://github.com/stryker-mutator/stryker-js/commit/1fc9e72bd79e8211f3cab395127acd321675d7e8))
+
 ## [10.1.1](https://github.com/stryker-mutator/stryker-js/compare/v10.1.0...v10.1.1) (2026-10-23)
 
 **Note:** Version bump only for package @stryker-mutator/mocha-runner
