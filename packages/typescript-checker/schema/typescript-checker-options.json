@@ -17,7 +17,7 @@
           "default": true
         },
         "experimentalNativePreview": {
-          "description": "Use the native TypeScript checker for a single project. Install TypeScript 7.1 directly or alongside classic TypeScript as @typescript/native. Project references are unsupported. This mode checks mutants individually and ignores prioritizePerformanceOverAccuracy.",
+          "description": "Use the native TypeScript checker for a single project. Requires TypeScript >=7.1.0 <8, installed directly or alongside classic TypeScript as @typescript/native. Upgrade existing 7.0 aliases before enabling this option. Project references are unsupported. This mode checks mutants individually and ignores prioritizePerformanceOverAccuracy.",
           "type": "boolean",
           "default": false
         }

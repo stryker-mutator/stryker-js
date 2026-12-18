@@ -9,20 +9,46 @@ import {
 describe(loadTypescriptNative.name, () => {
   it('should use the public entry points without requiring an alias for a direct install', async () => {
     const load = sinon.stub(nativeModuleLoader, 'importModule').resolves({});
-    const compiler = await loadTypescriptNative('7.1.2');
-    expect(compiler.kind).eq('stable');
+    await loadTypescriptNative('7.1.2');
     expect(load.args).deep.eq([['typescript/sync'], ['typescript/fs']]);
   });
 
   it('should load the installed alias alongside classic TypeScript', async () => {
     const load = sinon.spy(nativeModuleLoader, 'importModule');
     const compiler = await loadTypescriptNative();
-    expect(compiler.kind).eq('stable');
+    expect(compiler.sync.API).to.be.a('function');
+    expect(compiler.createFileSystemLayer).to.be.a('function');
     expect(load.args).deep.eq([
       ['@typescript/native'],
       ['@typescript/native/sync'],
       ['@typescript/native/fs'],
     ]);
+  });
+
+  it('should reject an older direct version before loading any compiler modules', async () => {
+    const load = sinon.stub(nativeModuleLoader, 'importModule').resolves({});
+    await expect(loadTypescriptNative('7.0.2')).rejectedWith(
+      'Found typescript@7.0.2',
+    );
+    expect(load).not.called;
+  });
+
+  it('should reject an older alias before loading any compiler API', async () => {
+    const load = sinon
+      .stub(nativeModuleLoader, 'importModule')
+      .resolves({ version: '7.0.2' });
+    await expect(loadTypescriptNative()).rejectedWith(
+      'Found @typescript/native@7.0.2',
+    );
+    expect(load.args).deep.eq([['@typescript/native']]);
+  });
+
+  it('should reject a future major outside the native peer range', async () => {
+    const load = sinon.stub(nativeModuleLoader, 'importModule').resolves({});
+    await expect(loadTypescriptNative('8.0.0')).rejectedWith(
+      'Found typescript@8.0.0',
+    );
+    expect(load).not.called;
   });
 
   it('should explain how to install the missing alias and retain the cause', async () => {

@@ -26,7 +26,7 @@ const resolveTestResource = path.resolve.bind(
   'single-project',
 );
 
-describe('Typescript checker (native preview) on a single project', () => {
+describe('Typescript checker (native) on a single project', () => {
   let sut: NativeTypescriptChecker;
 
   beforeEach(() => {
@@ -161,6 +161,19 @@ describe('Typescript checker (native preview) on a single project', () => {
     expect(fs.readFileSync(resolveTestResource('src', 'todo.ts'), 'utf8')).eq(
       fileContents['todo.ts'],
     );
+  });
+
+  it('should locate errors after a CRLF and a non-BMP character in a replacement', async () => {
+    const result = await sut.check([
+      createMutant(
+        'todo.ts',
+        'return totalCount;',
+        'return (\r\n  /* 🚀 */ missing);',
+        'unicode',
+      ),
+    ]);
+    assertions.expectCompileError(result.unicode);
+    expect(result.unicode.reason).has.string('todo.ts(21,12): error TS2304');
   });
 
   it('should be able to validate a mutant after a mutant in a different file resulted in a transpile error', async () => {

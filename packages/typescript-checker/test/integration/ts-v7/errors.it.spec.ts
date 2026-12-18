@@ -20,7 +20,7 @@ const resolveTestResource = path.resolve.bind(
   'testResources',
 );
 
-describe('Typescript checker (native preview) errors', () => {
+describe('Typescript checker (native) errors', () => {
   let sut: NativeTypescriptChecker | undefined;
 
   afterEach(() => {
@@ -55,13 +55,32 @@ describe('Typescript checker (native preview) errors', () => {
     expect(close.get).calledOnce;
   });
 
+  it('should report a missing type library once without inventing a source location', async () => {
+    const sut = createSut(
+      resolveTestResource('single-project', 'tsconfig.missing-types.json'),
+    );
+    const error = await sut.init().catch((reason: unknown) => reason);
+    expect(error).instanceOf(Error);
+    const { message } = error as Error;
+    expect(message).includes(
+      "error TS2688: Cannot find type definition file for 'missing-native-checker-types'",
+    );
+    expect(message.match(/TS2688/g)).to.have.lengthOf(1);
+    expect(message).not.to.include('undefined(');
+  });
+
   it('should reject initialization if tsconfig was invalid', async () => {
     const sut = createSut(
       resolveTestResource('errors', 'invalid-tsconfig', 'tsconfig.json'),
     );
-    await expect(sut.init()).rejectedWith(
-      'Typescript error(s) found in dry run compilation: testResources/errors/invalid-tsconfig/tsconfig.json(1,1): error TS1005:',
+    const result = sut.init();
+    await expect(result).rejectedWith(
+      'Typescript error(s) found in dry run compilation:',
     );
+    await expect(result).rejectedWith(
+      'testResources/errors/invalid-tsconfig/tsconfig.json(1,1): error TS1005:',
+    );
+    await expect(result).rejectedWith('tsconfig.json(1,8): error TS1136:');
   });
 
   it("should reject when tsconfig file doesn't exist", async () => {

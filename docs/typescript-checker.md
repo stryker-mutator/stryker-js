@@ -59,7 +59,7 @@ _Note: the following compiler options are always overridden by @stryker-mutator/
 
 Default: `false`
 
-For a single project using TypeScript 7.1, enable the native checker in `stryker.config.json`.
+The native checker requires TypeScript `>=7.1.0 <8` and a single project. Enable it in `stryker.config.json`.
 
 ```json
 {
@@ -70,7 +70,7 @@ For a single project using TypeScript 7.1, enable the native checker in `stryker
 }
 ```
 
-If your project already uses TypeScript 7.1, no alias is required.
+If your project already uses a supported TypeScript version directly, no alias is required.
 To install it directly, run the following command.
 
 ```bash
@@ -78,6 +78,7 @@ npm install --save-dev typescript@7.1.2
 ```
 
 If other tools still need the classic TypeScript API, keep your existing `typescript` dependency and install the native compiler under the `@typescript/native` alias.
+If you used the TypeScript 7.0 preview, run the same command to upgrade the alias. Your Stryker configuration stays the same.
 
 ```bash
 npm install --save-dev @typescript/native@npm:typescript@7.1.2

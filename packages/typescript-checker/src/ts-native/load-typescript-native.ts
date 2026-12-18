@@ -1,7 +1,7 @@
 import semver from 'semver';
 import ts from 'typescript';
 
-// Keep both APIs optional. Importing the checker must also work with classic TypeScript.
+// Defer the native imports so a classic installation needs no alias.
 export const nativeModuleLoader = {
   async importModule(specifier: string): Promise<unknown> {
     return import(specifier);
@@ -9,32 +9,37 @@ export const nativeModuleLoader = {
 };
 
 export async function loadTypescriptNative(version = ts.version) {
-  const direct = semver.gte(version, '7.1.0');
+  const direct = semver.major(version) >= 7;
   const name = direct ? 'typescript' : '@typescript/native';
-  try {
-    if (!direct) {
-      const native = (await nativeModuleLoader.importModule(
-        '@typescript/native',
-      )) as typeof import('@typescript/native');
-      if (semver.satisfies(native.version, '~7.0.0')) {
-        const { API } = (await nativeModuleLoader.importModule(
-          '@typescript/native/unstable/sync',
-        )) as typeof import('typescript-7-0/unstable/sync');
-        return { kind: 'preview', API } as const;
-      }
-    }
+  const install = direct
+    ? 'typescript@7.1.2'
+    : '@typescript/native@npm:typescript@7.1.2';
 
-    const { API } = (await nativeModuleLoader.importModule(
-      `${name}/sync`,
-    )) as typeof import('@typescript/native/sync');
-    const { createFileSystemLayer } = (await nativeModuleLoader.importModule(
-      `${name}/fs`,
-    )) as typeof import('@typescript/native/fs');
-    return { kind: 'stable', API, createFileSystemLayer } as const;
-  } catch (cause) {
+  async function load<T>(specifier: string): Promise<T> {
+    try {
+      return (await nativeModuleLoader.importModule(specifier)) as T;
+    } catch (cause) {
+      throw new Error(
+        `Could not load "${specifier}". Install the native compiler with "npm install --save-dev ${install}".`,
+        { cause },
+      );
+    }
+  }
+
+  const nativeVersion = direct
+    ? version
+    : (await load<typeof import('@typescript/native')>(name)).version;
+  if (!semver.satisfies(nativeVersion, '>=7.1.0 <8')) {
     throw new Error(
-      `Could not load the native TypeScript compiler from "${name}". Install TypeScript 7.1 directly or install it alongside classic TypeScript with "npm install --save-dev @typescript/native@npm:typescript@7.1.2".`,
-      { cause },
+      `The native checker requires TypeScript >=7.1.0 <8. Found ${name}@${nativeVersion}. Run "npm install --save-dev ${install}".`,
     );
   }
+
+  const sync = await load<typeof import('@typescript/native/sync')>(
+    `${name}/sync`,
+  );
+  const { createFileSystemLayer } = await load<
+    typeof import('@typescript/native/fs')
+  >(`${name}/fs`);
+  return { sync, createFileSystemLayer };
 }
