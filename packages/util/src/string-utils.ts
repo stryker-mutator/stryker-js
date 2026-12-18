@@ -69,7 +69,7 @@ export function normalizeFileName(fileName: string): string {
  * @param titleSuggestion The title to be prefilled in.
  */
 export function strykerReportBugUrl(titleSuggestion: string): string {
-  return `https://github.com/stryker-mutator/stryker-js/issues/new?assignees=&labels=%F0%9F%90%9B+Bug&template=bug_report.md&title=${encodeURIComponent(
+  return `https://github.com/stryker-mutator/stryker-js/issues/new?assignees=&labels=%F0%9F%90%9B+Bug&template=bug_report.yml&title=${encodeURIComponent(
     titleSuggestion,
   )}`;
 }

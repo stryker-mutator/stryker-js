@@ -20,7 +20,7 @@ export function throwPlacementError(
   const errorMessage = `${location} ${message}. Either remove this file from the list of files to be mutated, or exclude the mutator (using ${propertyPath<StrykerOptions>()(
     'mutator',
     'excludedMutations',
-  )}). Please report this issue at https://github.com/stryker-mutator/stryker-js/issues/new?assignees=&labels=%F0%9F%90%9B+Bug&template=bug_report.md&title=${encodeURIComponent(
+  )}). Please report this issue at https://github.com/stryker-mutator/stryker-js/issues/new?assignees=&labels=%F0%9F%90%9B+Bug&template=bug_report.yml&title=${encodeURIComponent(
     message,
   )}. Original error: ${error.stack}`;
   let builtError = new Error(errorMessage);
