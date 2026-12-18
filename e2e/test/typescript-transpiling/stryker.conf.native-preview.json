@@ -18,6 +18,9 @@
   "typescriptChecker": {
     "experimentalNativePreview": true
   },
+  "mutator": {
+    "legacyDecorators": false
+  },
   "buildCommand": "npm run build",
   "plugins": [
     "@stryker-mutator/mocha-runner",

@@ -18,6 +18,7 @@ describe(parseTS.name, () => {
     const { format, originFileName, root, rawContent } = await parseTS(
       expected.rawContent,
       expected.originFileName,
+      createParserOptions({ legacyDecorators: true }),
     );
     expect(format).eq(expected.format);
     expect(rawContent).eq(expected.rawContent);
@@ -27,7 +28,11 @@ describe(parseTS.name, () => {
 
   it('should parse a .ts file as typescript instead of tsx', async () => {
     // This is invalid in TSX, but valid in TS
-    const { format, root } = await parseTS('const a = <T>() => {};', 'file.ts');
+    const { format, root } = await parseTS(
+      'const a = <T>() => {};',
+      'file.ts',
+      createParserOptions({ legacyDecorators: true }),
+    );
     expect(format).eq(AstFormat.TS);
     expectAst(root, (p) => p.isArrowFunctionExpression());
   });
@@ -50,16 +55,20 @@ describe(parseTS.name, () => {
     const autoAccessorSource = 'class A { @observable accessor foo = 1; }';
 
     it('should reject TC39 stage-3 auto-accessors by default (legacy decorators)', async () => {
-      await expect(parseTS(autoAccessorSource, 'test.ts')).to.be.rejectedWith(
-        /decoratorAutoAccessors/,
-      );
+      await expect(
+        parseTS(
+          autoAccessorSource,
+          'test.ts',
+          createParserOptions({ legacyDecorators: true }),
+        ),
+      ).to.be.rejectedWith(/decoratorAutoAccessors/);
     });
 
     it('should allow TC39 stage-3 auto-accessors when configured with decorators version 2023-11', async () => {
       const { root } = await parseTS(
         autoAccessorSource,
         'test.ts',
-        createParserOptions({ decorators: { version: '2023-11' } }),
+        createParserOptions({ legacyDecorators: false }),
       );
       expectAst(
         root,
@@ -76,7 +85,11 @@ describe(parseTS.name, () => {
     expectation: AstExpectation,
     fileName = 'test.ts',
   ) {
-    const { root } = await parseTS(input, fileName);
+    const { root } = await parseTS(
+      input,
+      fileName,
+      createParserOptions({ legacyDecorators: true }),
+    );
     expectAst(root, expectation);
   }
 });
@@ -101,7 +114,11 @@ describe(parseTsx.name, () => {
     expectation: AstExpectation,
     fileName = 'test.ts',
   ) {
-    const { root } = await parseTsx(input, fileName);
+    const { root } = await parseTsx(
+      input,
+      fileName,
+      createParserOptions({ legacyDecorators: true }),
+    );
     expectAst(root, expectation);
   }
 });

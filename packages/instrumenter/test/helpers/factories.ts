@@ -1,5 +1,4 @@
 import { NodePath, types } from '@babel/core';
-
 import {
   JSAst,
   AstFormat,
@@ -21,7 +20,7 @@ export function createParserOptions(
 ): ParserOptions {
   return {
     plugins: null,
-    decorators: null,
+    legacyDecorators: true,
     ...overrides,
   };
 }

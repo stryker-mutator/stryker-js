@@ -45,7 +45,7 @@ describe(DisableTypeChecksPreprocessor.name, () => {
       sinon.assert.calledOnceWithExactly(
         disableTypeCheckingStub,
         { name: fileName, content: 'input', mutate: true },
-        { plugins: null },
+        { plugins: null, legacyDecorators: true },
       );
       expect(await project.files.get(fileName)!.readContent()).eq('output');
     });

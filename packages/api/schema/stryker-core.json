@@ -229,6 +229,11 @@
             "type": "string"
           },
           "default": []
+        },
+        "legacyDecorators": {
+          "description": "Enable or disable legacy decorators support in the TypeScript parser (see https://babeljs.io/docs/babel-plugin-proposal-decorators/).",
+          "type": "boolean",
+          "default": true
         }
       }
     },

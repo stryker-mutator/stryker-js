@@ -29,7 +29,7 @@ describe('instrumenter integration', () => {
   it('should be able to instrument a ts file using TC39 stage-3 auto-accessor decorators when configured', async () => {
     await arrangeAndActAssert(
       'accessor-decorator.ts',
-      createInstrumenterOptions({ decorators: { version: '2023-11' } }),
+      createInstrumenterOptions({ legacyDecorators: false }),
     );
   });
   it('should be able to instrument an angular component', async () => {

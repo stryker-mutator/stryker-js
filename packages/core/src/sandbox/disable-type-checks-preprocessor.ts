@@ -39,7 +39,10 @@ export class DisableTypeChecksPreprocessor implements FilePreprocessor {
           try {
             const { content } = await this.impl(
               await file.toInstrumenterFile(),
-              { plugins: this.options.mutator.plugins },
+              {
+                plugins: this.options.mutator.plugins,
+                legacyDecorators: this.options.mutator.legacyDecorators,
+              },
             );
             file.setContent(content);
           } catch (err) {

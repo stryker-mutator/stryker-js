@@ -13,6 +13,7 @@ import {
   MutantRunPlan,
   PlanKind,
   MutantEarlyResultPlan,
+  MutatorDescriptor,
 } from '@stryker-mutator/api/core';
 import { Logger } from '@stryker-mutator/api/logging';
 import {
@@ -387,6 +388,12 @@ export const strykerOptions = factoryMethod<StrykerOptions>(() => {
   strykerOptionsValidator(options);
   return options;
 });
+
+export const mutatorDescriptor = factoryMethod<MutatorDescriptor>(() => ({
+  plugins: null,
+  legacyDecorators: true,
+  excludedMutations: [],
+}));
 
 export const strykerWithPluginOptions = <T>(
   pluginOptions: T,

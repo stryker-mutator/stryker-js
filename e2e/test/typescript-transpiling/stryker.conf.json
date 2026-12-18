@@ -10,6 +10,9 @@
   "tsconfigFile": "tsconfig.json",
   "fileLogLevel": "warn",
   "buildCommand": "npm run build",
+  "mutator": {
+    "legacyDecorators": false
+  },
   "plugins": [
     "@stryker-mutator/mocha-runner",
     "@stryker-mutator/typescript-checker"

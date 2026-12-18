@@ -109,6 +109,16 @@ describe('The Stryker meta schema', () => {
       message: 'must be object',
     },
     {
+      instancePath: '/mutator/legacyDecorators',
+      keyword: 'type',
+      message: 'must be boolean',
+      params: {
+        type: 'boolean',
+      },
+      schemaPath:
+        '#/definitions/mutatorDescriptor/properties/legacyDecorators/type',
+    },
+    {
       instancePath: '/tap',
       keyword: 'additionalProperties',
       message: 'must NOT have additional properties',

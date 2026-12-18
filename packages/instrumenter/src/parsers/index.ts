@@ -1,5 +1,5 @@
-import { DecoratorsOptions, ParserOptions } from './parser-options.js';
+import { ParserOptions } from './parser-options.js';
 import { createParser, getFormat } from './create-parser.js';
 
-export type { DecoratorsOptions, ParserOptions };
+export type { ParserOptions };
 export { createParser, getFormat };

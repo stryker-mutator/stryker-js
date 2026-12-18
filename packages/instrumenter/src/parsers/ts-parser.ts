@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 
 // The TS/TSX parser only consumes `decorators`; it doesn't use `plugins` (that's
 // JS-parser-only), so narrow the shared `ParserOptions` down to what's relevant here.
-type TSParserOptions = Pick<ParserOptions, 'decorators'>;
+type TSParserOptions = Pick<ParserOptions, 'legacyDecorators'>;
 
 /**
  * See https://babeljs.io/docs/en/babel-preset-typescript
@@ -21,7 +21,7 @@ type TSParserOptions = Pick<ParserOptions, 'decorators'>;
 export async function parseTS(
   text: string,
   fileName: string,
-  options?: TSParserOptions,
+  options: TSParserOptions,
 ): Promise<TSAst> {
   return {
     originFileName: fileName,
@@ -34,7 +34,7 @@ export async function parseTS(
 export async function parseTsx(
   text: string,
   fileName: string,
-  options?: TSParserOptions,
+  options: TSParserOptions,
 ): Promise<TsxAst> {
   return {
     root: await parse(text, fileName, true, options),
@@ -56,9 +56,9 @@ async function parse(
   text: string,
   fileName: string,
   isTSX: boolean,
-  options?: TSParserOptions,
+  options: TSParserOptions,
 ): Promise<babel.types.File> {
-  const decoratorsVersion = options?.decorators?.version ?? 'legacy';
+  const decoratorsVersion = options.legacyDecorators ? 'legacy' : '2023-11';
   const ast = await parseAsync(text, {
     filename: fileName,
     parserOpts: {
