@@ -448,7 +448,17 @@ _Note:_ It is **not** possible to combine mutation range with a [globbing expres
 
 ### `mutator` [`MutatorDescriptor`]
 
-Default: `{}`<br />
+<details>
+
+<summary>History</summary>
+
+| Version | Changes                               |
+| ------- | ------------------------------------- |
+| 10.1    | Added the `'legacyDecorators'` option |
+
+</details>
+
+Default: `{ "plugins": null, "excludedMutations": [], "legacyDecorators": true }`<br />
 Command line: _none_<br />
 Config file: `"mutator": { "plugins": ["classProperties"], "excludedMutations": ["StringLiteral"] }`
 
@@ -456,6 +466,7 @@ Config file: `"mutator": { "plugins": ["classProperties"], "excludedMutations": 
   By default, Stryker uses [a default list of babel plugins to parse your JS file](https://github.com/stryker-mutator/stryker-js/blob/master/packages/instrumenter/src/parsers/js-parser.ts#L8-L32). It also loads any plugins or presets you might have configured yourself with `.babelrc` or `babel.config.js` files.
   In the rare situation where the plugins Stryker loads conflict with your own local plugins (for example, when using the decorators and decorators-legacy plugins together), you can override the `plugins` here to `[]`.
 - `excludedMutations`: allow you to specify a [list of mutator names](https://stryker-mutator.io/docs/mutation-testing-elements/supported-mutators/#supported-mutators) to be excluded (`ignored`) from the test run. See [Disable mutants](./disable-mutants.md) for more options of how to disable specific mutants.
+- `legacyDecorators": Enable or disable legacy decorators support in the TypeScript parser (see https://babeljs.io/docs/babel-plugin-proposal-decorators/).
 
 _Note: prior to Stryker version 4, the mutator also needed a `name` (or be defined as `string`). This is removed in version 4. Stryker now supports mutating of JavaScript and friend files out of the box, without the need for a mutator plugin._
 

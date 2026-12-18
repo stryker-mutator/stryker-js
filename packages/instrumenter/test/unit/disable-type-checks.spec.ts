@@ -1,4 +1,4 @@
-import { assertions } from '@stryker-mutator/test-helpers';
+import { assertions, factory } from '@stryker-mutator/test-helpers';
 import { expect } from 'chai';
 
 import { disableTypeChecks, File } from '../../src/index.js';
@@ -7,7 +7,10 @@ describe(disableTypeChecks.name, () => {
   describe('with TS or JS AST format', () => {
     it('should prefix the file with `// @ts-nocheck`', async () => {
       const inputFile = { name: 'foo.js', content: 'foo.bar();', mutate: true };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.js',
         content: '// @ts-nocheck\nfoo.bar();',
@@ -21,7 +24,10 @@ describe(disableTypeChecks.name, () => {
           content: '#!/usr/bin/env node\nfoo.bar();',
           mutate: true,
         };
-        const actual = await disableTypeChecks(inputFile, { plugins: null });
+        const actual = await disableTypeChecks(
+          inputFile,
+          factory.mutatorDescriptor(),
+        );
         assertions.expectTextFileEqual(actual, {
           name: 'foo.js',
           content: '#!/usr/bin/env node\n// @ts-nocheck\nfoo.bar();',
@@ -33,7 +39,10 @@ describe(disableTypeChecks.name, () => {
           content: '#!/usr/bin/env node',
           mutate: true,
         };
-        const actual = await disableTypeChecks(inputFile, { plugins: null });
+        const actual = await disableTypeChecks(
+          inputFile,
+          factory.mutatorDescriptor(),
+        );
         assertions.expectTextFileEqual(actual, {
           name: 'foo.js',
           content: '#!/usr/bin/env node',
@@ -48,7 +57,10 @@ describe(disableTypeChecks.name, () => {
           content: '/**\n* @jest-environment jsdom\n*/\nfoo.bar();',
           mutate: true,
         };
-        const actual = await disableTypeChecks(inputFile, { plugins: null });
+        const actual = await disableTypeChecks(
+          inputFile,
+          factory.mutatorDescriptor(),
+        );
         assertions.expectTextFileEqual(actual, {
           name: 'foo.js',
           content:
@@ -67,8 +79,11 @@ describe(disableTypeChecks.name, () => {
           content: '/**\n* @jest-environment jsdom\n*/\nfoo.bar();',
           mutate: true,
         };
-        await disableTypeChecks(inputFile, { plugins: null });
-        const actual = await disableTypeChecks(inputFile2, { plugins: null });
+        await disableTypeChecks(inputFile, factory.mutatorDescriptor());
+        const actual = await disableTypeChecks(
+          inputFile2,
+          factory.mutatorDescriptor(),
+        );
         assertions.expectTextFileEqual(actual, {
           name: 'foo.js',
           content:
@@ -83,7 +98,10 @@ describe(disableTypeChecks.name, () => {
         content: 'some garbage that cannot be parsed',
         mutate: true,
       };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.js',
         content: '// @ts-nocheck\nsome garbage that cannot be parsed',
@@ -96,7 +114,10 @@ describe(disableTypeChecks.name, () => {
         content: '// @ts-check\nfoo.bar();',
         mutate: true,
       };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.js',
         content: '// @ts-nocheck\n// \nfoo.bar();',
@@ -109,7 +130,10 @@ describe(disableTypeChecks.name, () => {
         content: '// @ts-check\nfoo.bar();',
         mutate: true,
       };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.ts',
         content: '// @ts-nocheck\n// \nfoo.bar();',
@@ -192,7 +216,10 @@ describe(disableTypeChecks.name, () => {
 
     async function arrangeActAssert(input: string, expectedOutput = input) {
       const inputFile: File = { name: 'foo.tsx', content: input, mutate: true };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.tsx',
         content: `// @ts-nocheck\n${expectedOutput}`,
@@ -207,7 +234,10 @@ describe(disableTypeChecks.name, () => {
         content: '<template></template><script>foo.bar();</script>',
         mutate: true,
       };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.vue',
         content:
@@ -222,7 +252,10 @@ describe(disableTypeChecks.name, () => {
           '<template></template><script>// @ts-expect-error\nconst foo = "bar"-"baz";</script>',
         mutate: true,
       };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.html',
         content:
@@ -236,7 +269,10 @@ describe(disableTypeChecks.name, () => {
         content: '<template>\n// @ts-expect-error\n</template>',
         mutate: true,
       };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.vue',
         content: '<template>\n// @ts-expect-error\n</template>',
@@ -252,7 +288,10 @@ describe(disableTypeChecks.name, () => {
           '<script lang="ts">foo();</script><script context="module">bar();</script>',
         mutate: true,
       };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.svelte',
         content:
@@ -267,7 +306,10 @@ describe(disableTypeChecks.name, () => {
           '<script>// @ts-expect-error\nconst foo = "bar"-"baz";</script>',
         mutate: true,
       };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.svelte',
         content:
@@ -281,7 +323,10 @@ describe(disableTypeChecks.name, () => {
         content: '<template>\n// @ts-expect-error\n</template>',
         mutate: true,
       };
-      const actual = await disableTypeChecks(inputFile, { plugins: null });
+      const actual = await disableTypeChecks(
+        inputFile,
+        factory.mutatorDescriptor(),
+      );
       assertions.expectTextFileEqual(actual, {
         name: 'foo.svelte',
         content: '<template>\n// @ts-expect-error\n</template>',
@@ -298,6 +343,7 @@ describe(disableTypeChecks.name, () => {
       };
       const actualFile = await disableTypeChecks(expectedFile, {
         plugins: null,
+        legacyDecorators: false,
       });
       expect(actualFile).eq(expectedFile);
     });

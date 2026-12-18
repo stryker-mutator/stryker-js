@@ -5,6 +5,9 @@ const config = {
   jest: {
     config: {},
   },
+  mutator: {
+    legacyDecorators: false,
+  },
   jasmineConfigFile: 'A file',
   karma: {
     ngConfig: {

@@ -88,6 +88,7 @@ describe(OptionsValidator.name, () => {
         mutator: {
           excludedMutations: [],
           plugins: null,
+          legacyDecorators: true,
         },
         plugins: ['@stryker-mutator/*'],
         reporters: ['clear-text', 'progress', 'html'],

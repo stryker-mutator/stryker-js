@@ -1,0 +1,6 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`instrumenter integration should be able to instrument a ts file using legacy decorators when configured 1`] = `
+"@(decorators[\\"logged\\"](\\"Hi\\"))
+export class Greeter2 {}"
+`;
