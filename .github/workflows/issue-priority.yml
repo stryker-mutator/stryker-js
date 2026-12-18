@@ -47,8 +47,6 @@ jobs:
               return;
             }
 
-            // GitHub docs do not confirm whether GITHUB_TOKEN with issues: write can write issue field values.
-            // If this gets a 403, configure a PAT or GitHub App token as ISSUE_FIELD_TOKEN and use it here.
             await github.request(
               'POST /repos/{owner}/{repo}/issues/{issue_number}/issue-field-values',
               {
