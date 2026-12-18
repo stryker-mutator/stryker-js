@@ -26,10 +26,16 @@ describe('instrumenter integration', () => {
   it('should be able to instrument a simple ts file', async () => {
     await arrangeAndActAssert('ts-sample.ts');
   });
-  it('should be able to instrument a ts file using TC39 stage-3 auto-accessor decorators when configured', async () => {
+  it('should be able to instrument a ts file using TC39 auto-accessor decorators when configured', async () => {
     await arrangeAndActAssert(
       'accessor-decorator.ts',
       createInstrumenterOptions({ legacyDecorators: false }),
+    );
+  });
+  it('should be able to instrument a ts file using legacy decorators when configured', async () => {
+    await arrangeAndActAssert(
+      'legacy-decorator.ts',
+      createInstrumenterOptions({ legacyDecorators: true }),
     );
   });
   it('should be able to instrument an angular component', async () => {
