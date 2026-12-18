@@ -19,16 +19,21 @@ describe(sut.name, () => {
     expectJSMutation(sut, 'a %= b', { isExpressionContext: false }, 'a *= b');
   });
 
-  it('should mutate *=, %= and /=', () => {
-    expectJSMutation(sut, 'a *= b', { isExpressionContext: false }, 'a /= b');
-    expectJSMutation(sut, 'a /= b', { isExpressionContext: false }, 'a *= b');
-    expectJSMutation(sut, 'a %= b', { isExpressionContext: false }, 'a *= b');
+  it('should mutate <<=, >>=, &= and |=', () => {
+    expectJSMutation(sut, 'a <<= b', { isExpressionContext: false }, 'a >>= b');
+    expectJSMutation(sut, 'a >>= b', { isExpressionContext: false }, 'a <<= b');
+    expectJSMutation(sut, 'a &= b', { isExpressionContext: false }, 'a |= b');
+    expectJSMutation(sut, 'a |= b', { isExpressionContext: false }, 'a &= b');
   });
 
-  it('should mutate <<=, >>=, &= and |=', () => {
-    expectJSMutation(sut, 'a *= b', { isExpressionContext: false }, 'a /= b');
-    expectJSMutation(sut, 'a /= b', { isExpressionContext: false }, 'a *= b');
-    expectJSMutation(sut, 'a %= b', { isExpressionContext: false }, 'a *= b');
+  it('should mutate ^= and >>>=', () => {
+    expectJSMutation(sut, 'a ^= b', { isExpressionContext: false }, 'a &= b');
+    expectJSMutation(
+      sut,
+      'a >>>= b',
+      { isExpressionContext: false },
+      'a >>= b',
+    );
   });
 
   it('should mutate &&=, ||= and ??=', () => {
@@ -47,6 +52,8 @@ describe(sut.name, () => {
     expectJSMutation(sut, 'a >>= "b"', { isExpressionContext: false });
     expectJSMutation(sut, 'a &= "b"', { isExpressionContext: false });
     expectJSMutation(sut, 'a |= "b"', { isExpressionContext: false });
+    expectJSMutation(sut, 'a ^= "b"', { isExpressionContext: false });
+    expectJSMutation(sut, 'a >>>= "b"', { isExpressionContext: false });
   });
 
   it('should mutate a string literal using &&=, ||=, ??=', () => {
@@ -80,6 +87,8 @@ describe(sut.name, () => {
     expectJSMutation(sut, 'a >>= `b`', { isExpressionContext: false });
     expectJSMutation(sut, 'a &= `b`', { isExpressionContext: false });
     expectJSMutation(sut, 'a |= `b`', { isExpressionContext: false });
+    expectJSMutation(sut, 'a ^= `b`', { isExpressionContext: false });
+    expectJSMutation(sut, 'a >>>= `b`', { isExpressionContext: false });
   });
 
   it('should mutate string template using &&=, ||=, ??=', () => {

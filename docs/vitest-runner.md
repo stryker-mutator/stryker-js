@@ -54,16 +54,25 @@ Default: `true`
 
 If set to `true`, Vitest will only run tests that are related to the mutated files. It uses the [`related`](https://vitest.dev/guide/cli.html#vitest-related) under the hood. Disable this if your test files don't import your source files directly, for example when using API calls to call your server code in integration tests.
 
+### vitest.pool [`threads` | `forks` | `vmThreads` | `vmForks`]
+
+_Since v10.1.0_
+
+Default: `threads`
+
+Pool used to run tests in. Look at the [Vitest documentation](https://vitest.dev/config/pool) for more information.
+
+NOTE: The `vmForks` pool is not supported by Vitest versions below 1.0.0 since this was introduced in Vitest v1.
+
 ## Non overridable options
 
 The following options will be set by Stryker and cannot be overridden:
 
 ```javascript
 {
-  threads: true,
   coverage: { enabled: false },
   includeTaskLocation: true,
-  singleThread: true,
+  maxWorkers: 1,
   watch: false,
   bail: options.disableBail ? 0 : 1,
   onConsoleLog: () => false,
@@ -71,6 +80,7 @@ The following options will be set by Stryker and cannot be overridden:
 ```
 
 As you can see, the vitest runner:
+
 - Will run your tests in a **single thread**  
   This is done because StrykerJS uses it's own [parallel workers](./parallel-workers.md).
 - Will **bail** on the first test failure (unless you set `disableBail` to `true`).  
@@ -90,8 +100,8 @@ For example, you can add the Stryker disable comment (`// Stryker disable all`) 
  export function add(...args: number[]) {
    return args.reduce((a, b) => a + b, 0)
  }
- 
- 
+
+
  // in-source test suites
 +// Stryker disable all: Unit tests start here
  if (import.meta.vitest) {
@@ -102,11 +112,10 @@ For example, you can add the Stryker disable comment (`// Stryker disable all`) 
  }
 ```
 
-
 ## Limitations
 
 The vitest runner has the following limitations:
 
-- Currently, only `threads: true` is supported. If you need it if off, please let us know by opening a [feature request](https://github.com/stryker-mutator/stryker-js/issues/new?assignees=&labels=%F0%9F%9A%80+Feature+request&projects=&template=feature_request.md&title=[vitest]+allow+disabled+threads+mode).
-- Currently, [Browser Mode](https://vitest.dev/guide/browser.html) is not supported. If you're using browser mode and want support for it in StrykerJS, please open a [feature request](https://github.com/stryker-mutator/stryker-js/issues/new?assignees=&labels=%F0%9F%9A%80+Feature+request&projects=&template=feature_request.md&title=[vitest]+support+browser+mode)
+- Currently, only `threads: true` is supported. If you need it if off, please let us know by opening a [feature request](https://github.com/stryker-mutator/stryker-js/issues/new?assignees=&labels=%F0%9F%9A%80+Feature+request&projects=&template=feature_request.yml&title=[vitest]+allow+disabled+threads+mode).
+- Currently, [Browser Mode](https://vitest.dev/guide/browser.html) is not supported. If you're using browser mode and want support for it in StrykerJS, please open a [feature request](https://github.com/stryker-mutator/stryker-js/issues/new?assignees=&labels=%F0%9F%9A%80+Feature+request&projects=&template=feature_request.yml&title=[vitest]+support+browser+mode)
 - Your `coverageAnalysis` property is ignored. The vitest runner plugin will always use `"perTest"` coverage analysis (which yields the best performance anyway).

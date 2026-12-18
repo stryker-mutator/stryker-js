@@ -1,6 +1,6 @@
 {
   "name": "@stryker-mutator/core",
-  "version": "10.0.0",
+  "version": "10.1.1",
   "description": "The extendable JavaScript mutation testing framework",
   "type": "module",
   "files": [
@@ -77,6 +77,7 @@
     "emoji-regex": "~10.6.0",
     "execa": "~9.6.0",
     "json-rpc-2.0": "^1.7.0",
+    "jsonc-parser": "^3.3.1",
     "lodash.groupby": "~4.6.0",
     "minimatch": "~10.2.4",
     "mutation-server-protocol": "~0.4.0",

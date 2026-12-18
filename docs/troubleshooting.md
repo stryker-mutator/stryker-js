@@ -400,3 +400,62 @@ There are 2 possible solutions.
    import '../src/file-under-test.ts';
    ```
 
+### Vitest fails with `Tsconfig not found` during dependency optimization in a SvelteKit project
+
+**Symptom**
+
+When using the `@stryker-mutator/vitest-runner` in a SvelteKit project with Vite 8, the initial test run fails during Vite's dependency optimization:
+
+```
+ERROR Stryker Unexpected error occurred while running Stryker StrykerError: Error: Error during dependency optimization:
+Build failed with 1 error:
+[RESOLVE_ERROR] Could not resolve 'node:module' in \0rolldown/runtime.js
+   │                                     ╰──────── Tsconfig not found
+```
+
+**Problem**
+
+This is an issue in [oxc-resolver](https://github.com/oxc-project/oxc-resolver), which Vite 8 uses to resolve modules. See [this comment on oxc-project/oxc-resolver#1390](https://github.com/oxc-project/oxc-resolver/pull/1390#issuecomment-6096210071) for details.
+
+**Solution**
+
+Run `svelte-kit sync` before running Stryker. For example, in your `package.json`:
+
+```json
+{
+  "scripts": {
+    "test:mutation": "svelte-kit sync && stryker run"
+  }
+}
+```
+
+### Vitest behaves differently or fails when using the `threads` pool (default)
+
+**Symptom**
+
+Tests pass with `vitest run` but fail, hang, crash, or behave differently during Stryker’s initial test run.
+
+Typical symptoms include:
+
+- The process exits with `SIGSEGV`.
+- Environment-dependent behavior, such as `env.TZ`, is not applied as expected.
+- A Node.js option configured through `test.execArgv` is rejected.
+- Failed to start threads worker
+
+**Problem**
+
+Vitest supports multiple worker pools. The `threads` pool uses Node.js worker threads, while the `forks` pool executes tests in separate child processes.
+
+These execution models differ in process isolation, supported Node.js flags, environment initialization, native-addon behavior, and global state. A project that works under Vitest’s default `forks` pool may therefore fail under `threads`, which is the default pool for StrykerJS.
+
+**Solution**
+
+If the problem only occurs with `threads`, configure the Stryker Vitest runner to use `forks`:
+
+```json
+{
+  "vitest": {
+    "pool": "forks"
+  }
+}
+```

@@ -32,6 +32,7 @@ import { JestRunnerOptionsWithStrykerOptions } from '../../src/jest-runner-optio
 import { JestRunResult } from '../../src/jest-run-result.js';
 import { state } from '../../src/jest-plugins/messaging.cjs';
 import { JestWrapper } from '../../src/utils/jest-wrapper.js';
+import { JestConfigWrapper } from '../../src/utils/jest-config-wrapper.js';
 import { RunSettings } from '../../src/jest-test-adapters/jest-test-adapter.js';
 
 describe(JestTestRunner.name, () => {
@@ -42,10 +43,13 @@ describe(JestTestRunner.name, () => {
   let options: JestRunnerOptionsWithStrykerOptions;
   let jestRunResult: JestRunResult;
   let jestWrapperMock: sinon.SinonStubbedInstance<JestWrapper>;
+  let jestConfigWrapperMock: sinon.SinonStubbedInstance<JestConfigWrapper>;
 
   beforeEach(() => {
     options = testInjector.options as JestRunnerOptionsWithStrykerOptions;
     jestWrapperMock = sinon.createStubInstance(JestWrapper);
+    jestConfigWrapperMock = sinon.createStubInstance(JestConfigWrapper);
+    arrangeNormalizedConfig({});
     jestTestAdapterMock = sinon.createStubInstance(JestTestAdapter);
     jestRunResult = producers.createJestRunResult({
       results: producers.createJestAggregatedResult({ testResults: [] }),
@@ -74,6 +78,71 @@ describe(JestTestRunner.name, () => {
       createSut();
       expect(testInjector.logger.debug).calledWith(
         'Running jest without --findRelatedTests flag. Set jest.enableFindRelatedTests to true to run only relevant tests on every mutant.',
+      );
+    });
+  });
+
+  describe('init', () => {
+    it("should normalize the merged raw config once, with jest's own normalize", async () => {
+      jestConfigLoaderMock.loadConfig.resolves({
+        rootDir: basePath,
+        preset: 'file-preset',
+      });
+      options.jest.config = { displayName: 'stryker' };
+
+      await arrangeInitializedSut();
+
+      sinon.assert.calledOnceWithExactly(
+        jestConfigWrapperMock.normalize,
+        sinon.match({
+          rootDir: basePath,
+          preset: 'file-preset',
+          displayName: 'stryker',
+          reporters: [],
+          globals: { __strykerGlobalNamespace__: '__stryker2__' },
+        }),
+        { _: [], $0: 'stryker' },
+        null,
+      );
+    });
+
+    it('should default the rootDir to the current working directory when normalizing', async () => {
+      await arrangeInitializedSut();
+
+      sinon.assert.calledWithMatch(
+        jestConfigWrapperMock.normalize,
+        sinon.match({ rootDir: process.cwd() }),
+      );
+    });
+
+    it('should not mutate the raw config while normalizing', async () => {
+      const globals = { foo: { bar: 'baz' } };
+      jestConfigLoaderMock.loadConfig.resolves({ globals });
+      jestConfigWrapperMock.normalize.callsFake((config) => {
+        (config.globals!.foo as Record<string, string>).qux = 'mutated';
+        return Promise.resolve({
+          options: {},
+          hasDeprecationWarnings: false,
+        } as unknown as Awaited<ReturnType<JestConfigWrapper['normalize']>>);
+      });
+      const sut = await arrangeInitializedSut();
+
+      await sut.dryRun(factory.dryRunOptions({ coverageAnalysis: 'off' }));
+
+      const { jestConfig } = jestTestAdapterMock.run.getCall(0).args[0];
+      expect(jestConfig.globals!.foo).deep.eq({ bar: 'baz' });
+    });
+
+    it('should fall back to the raw config when normalizing fails', async () => {
+      jestConfigWrapperMock.normalize.rejects(new Error('Preset not found'));
+      options.jest.config = { testEnvironment: 'jsdom' };
+      const sut = await arrangeInitializedSut();
+
+      await sut.dryRun(factory.dryRunOptions({ coverageAnalysis: 'all' }));
+
+      expect(state.jestEnvironment).eq('jest-environment-jsdom');
+      expect(testInjector.logger.debug).calledWithMatch(
+        'Could not normalize the jest config, falling back to the raw config: Error: Preset not found',
       );
     });
   });
@@ -439,6 +508,85 @@ describe(JestTestRunner.name, () => {
         expect(state.jestEnvironment).eq('jest-environment-node');
       });
 
+      it('should use the testEnvironment of a preset when the raw config has none', async () => {
+        arrangeNormalizedConfig({
+          testEnvironment:
+            '/node_modules/jest-environment-jsdom/build/index.js',
+        });
+        const sut = await arrangeInitializedSut();
+        await sut.dryRun(factory.dryRunOptions({ coverageAnalysis: 'all' }));
+
+        expect(state.jestEnvironment).eq(
+          '/node_modules/jest-environment-jsdom/build/index.js',
+        );
+      });
+
+      it('should prefer the normalized testEnvironment over the raw one', async () => {
+        options.jest.config = { testEnvironment: '<rootDir>/env.js' };
+        arrangeNormalizedConfig({
+          testEnvironment: path.resolve(basePath, 'env.js'),
+        });
+        const sut = await arrangeInitializedSut();
+        await sut.dryRun(factory.dryRunOptions({ coverageAnalysis: 'all' }));
+
+        expect(state.jestEnvironment).eq(path.resolve(basePath, 'env.js'));
+      });
+
+      it('should add a setupFile if the raw testRunner "jasmine2" resolves to jest-jasmine2', async () => {
+        options.jest.config = { testRunner: 'jasmine2' };
+        arrangeNormalizedConfig({
+          testRunner: path.resolve(
+            'node_modules',
+            'jest-jasmine2',
+            'build',
+            'index.js',
+          ),
+        });
+        const sut = await arrangeInitializedSut();
+        await sut.dryRun(
+          factory.dryRunOptions({ coverageAnalysis: 'perTest' }),
+        );
+        expect(jestTestAdapterMock.run).calledWithMatch({
+          jestConfig: sinon.match({
+            setupFilesAfterEnv: [
+              fileURLToPath(
+                new URL(
+                  '../../src/jest-plugins/jasmine2-setup-coverage-analysis.cjs',
+                  import.meta.url,
+                ),
+              ),
+            ],
+          }),
+        });
+      });
+
+      it('should add a setupFile if the testRunner of a preset resolves to jest-jasmine2', async () => {
+        arrangeNormalizedConfig({
+          testRunner: path.resolve(
+            'node_modules',
+            'jest-jasmine2',
+            'build',
+            'index.js',
+          ),
+        });
+        const sut = await arrangeInitializedSut();
+        await sut.dryRun(
+          factory.dryRunOptions({ coverageAnalysis: 'perTest' }),
+        );
+        expect(jestTestAdapterMock.run).calledWithMatch({
+          jestConfig: sinon.match({
+            setupFilesAfterEnv: [
+              fileURLToPath(
+                new URL(
+                  '../../src/jest-plugins/jasmine2-setup-coverage-analysis.cjs',
+                  import.meta.url,
+                ),
+              ),
+            ],
+          }),
+        });
+      });
+
       it('should add a set setupFile if testRunner = "jest-jasmine2"', async () => {
         options.jest.config = { testRunner: 'jest-jasmine2' };
         const sut = await arrangeInitializedSut();
@@ -626,6 +774,52 @@ describe(JestTestRunner.name, () => {
   });
 
   describe('mutantRun', () => {
+    describe('roots', () => {
+      const fileUnderTest = path.resolve(basePath, 'src', 'foo.js');
+
+      beforeEach(() => {
+        options.jest.enableFindRelatedTests = true;
+      });
+
+      async function actRunWithFileUnderTest() {
+        const sut = await arrangeInitializedSut();
+        await sut.mutantRun(
+          factory.mutantRunOptions({ sandboxFileName: fileUnderTest }),
+        );
+        return jestTestAdapterMock.run.getCall(0).args[0].jestConfig;
+      }
+
+      it('should add the directory of the file under test to the raw roots', async () => {
+        options.jest.config = { roots: ['test'] };
+
+        const jestConfig = await actRunWithFileUnderTest();
+
+        expect(jestConfig.roots).deep.eq(['test', path.dirname(fileUnderTest)]);
+      });
+
+      it('should add the directory of the file under test to the roots of a preset', async () => {
+        arrangeNormalizedConfig({
+          rootDir: basePath,
+          roots: [path.resolve(basePath, 'test')],
+        });
+
+        const jestConfig = await actRunWithFileUnderTest();
+
+        expect(jestConfig.roots).deep.eq([
+          path.resolve(basePath, 'test'),
+          path.dirname(fileUnderTest),
+        ]);
+      });
+
+      it("should not set roots when they are jest's default", async () => {
+        arrangeNormalizedConfig({ rootDir: basePath, roots: [basePath] });
+
+        const jestConfig = await actRunWithFileUnderTest();
+
+        expect(jestConfig).not.has.property('roots');
+      });
+    });
+
     it('should use correct fileNamesUnderTest if findRelatedTests = true', async () => {
       options.jest.enableFindRelatedTests = true;
       const sut = await arrangeInitializedSut();
@@ -685,7 +879,7 @@ describe(JestTestRunner.name, () => {
     });
 
     it('should set the node environment variable before calling jest in the dry run', async () => {
-      const sut = createSut();
+      const sut = await arrangeInitializedSut();
       jestTestAdapterMock.run.callsFake(() => {
         expect(process.env.NODE_ENV).to.equal('test');
         return Promise.resolve(jestRunResult);
@@ -790,7 +984,15 @@ describe(JestTestRunner.name, () => {
       .provideValue(pluginTokens.configLoader, jestConfigLoaderMock)
       .provideValue(pluginTokens.globalNamespace, '__stryker2__' as const)
       .provideValue(pluginTokens.jestWrapper, jestWrapperMock)
+      .provideValue(pluginTokens.jestConfigWrapper, jestConfigWrapperMock)
       .injectClass(JestTestRunner);
+  }
+
+  function arrangeNormalizedConfig(normalized: Partial<Config.ProjectConfig>) {
+    jestConfigWrapperMock.normalize.resolves({
+      options: normalized,
+      hasDeprecationWarnings: false,
+    } as Awaited<ReturnType<JestConfigWrapper['normalize']>>);
   }
 
   async function arrangeInitializedSut() {

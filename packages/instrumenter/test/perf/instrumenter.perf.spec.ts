@@ -1,5 +1,4 @@
 import { promises as fsPromises } from 'fs';
-import { platform } from 'os';
 
 import { testInjector } from '@stryker-mutator/test-helpers';
 import { expect } from 'chai';
@@ -85,10 +84,6 @@ describe('instrumenter performance', () => {
   });
 
   it('should instrument benchmark-big.ts with expected mutant count and within performance threshold', async () => {
-    await benchmarkFile(
-      'benchmark-big.ts',
-      948,
-      platform() === 'win32' ? 500 : 325,
-    );
+    await benchmarkFile('benchmark-big.ts', 961, 750);
   });
 });

@@ -28,6 +28,7 @@ import {
   determineHitLimitReached,
 } from '@stryker-mutator/api/test-runner';
 import { escapeRegExp, notEmpty, requireResolve } from '@stryker-mutator/util';
+import type { I } from '@stryker-mutator/util';
 import type * as jest from '@jest/types';
 import type * as jestTestResult from '@jest/test-result';
 
@@ -48,6 +49,7 @@ import {
   determineResolveFromDirectory,
   JestConfigWrapper,
   JestWrapper,
+  ResolvedJestConfig,
   verifyAllTestFilesHaveCoverage,
 } from './utils/index.js';
 import { state } from './jest-plugins/messaging.cjs';
@@ -83,7 +85,14 @@ export function createJestTestRunnerFactory(
 export const jestTestRunnerFactory = createJestTestRunnerFactory();
 
 export class JestTestRunner implements TestRunner {
+  /**
+   * The raw config, passed to jest on every run. Write overrides here.
+   */
   private jestConfig!: jest.Config.InitialOptions;
+  /**
+   * The config as jest sees it (preset applied). Read from here to make decisions, see {@link ResolvedJestConfig}.
+   */
+  private resolvedJestConfig!: ResolvedJestConfig;
   private readonly jestOptions: JestOptions;
   private readonly enableFindRelatedTests!: boolean;
 
@@ -93,6 +102,7 @@ export class JestTestRunner implements TestRunner {
     pluginTokens.jestTestAdapter,
     pluginTokens.configLoader,
     pluginTokens.jestWrapper,
+    pluginTokens.jestConfigWrapper,
     pluginTokens.globalNamespace,
   );
 
@@ -102,9 +112,9 @@ export class JestTestRunner implements TestRunner {
     private readonly jestTestAdapter: JestTestAdapter,
     private readonly configLoader: JestConfigLoader,
     private readonly jestWrapper: JestWrapper,
+    private readonly jestConfigWrapper: I<JestConfigWrapper>,
     private readonly globalNamespace:
-      | typeof INSTRUMENTER_CONSTANTS.NAMESPACE
-      | '__stryker2__',
+      typeof INSTRUMENTER_CONSTANTS.NAMESPACE | '__stryker2__',
   ) {
     this.jestOptions = (options as JestRunnerOptionsWithStrykerOptions).jest;
     // Get enableFindRelatedTests from stryker jest options or default to true
@@ -126,6 +136,36 @@ export class JestTestRunner implements TestRunner {
       configFromFile,
       this.jestOptions || {},
     );
+    this.resolvedJestConfig = new ResolvedJestConfig(
+      this.jestConfig,
+      await this.normalizeJestConfig(this.jestConfig),
+    );
+  }
+
+  /**
+   * Normalizes the config once, with jest's own `normalize`, the same way jest does when it runs.
+   * Best effort: if normalizing fails, the resolved view falls back to the raw config.
+   */
+  private async normalizeJestConfig(
+    config: jest.Config.InitialOptions,
+  ): Promise<Partial<jest.Config.ProjectConfig>> {
+    try {
+      const { options } = await this.jestConfigWrapper.normalize(
+        // Serialize like jest receives the config in `runCLI`, which also guarantees `normalize` can't mutate our raw config.
+        {
+          ...(JSON.parse(JSON.stringify(config)) as jest.Config.InitialOptions),
+          rootDir: config.rootDir ?? process.cwd(),
+        },
+        { _: [], $0: 'stryker' },
+        null,
+      );
+      return options;
+    } catch (err) {
+      this.log.debug(
+        `Could not normalize the jest config, falling back to the raw config: ${String(err)}`,
+      );
+      return {};
+    }
   }
 
   public capabilities(): TestRunnerCapabilities {
@@ -215,6 +255,7 @@ export class JestTestRunner implements TestRunner {
   ): jest.Config.InitialOptions {
     return withCoverageAnalysis(
       this.configWithRoots(fileNamesUnderTest),
+      this.resolvedJestConfig,
       coverageAnalysis,
       jestWrapper,
     );
@@ -227,6 +268,7 @@ export class JestTestRunner implements TestRunner {
   ): jest.Config.InitialOptions {
     return withHitLimit(
       this.configWithRoots(fileNameUnderTest ? [fileNameUnderTest] : undefined),
+      this.resolvedJestConfig,
       hitLimit,
       jestWrapper,
     );
@@ -236,13 +278,15 @@ export class JestTestRunner implements TestRunner {
     fileNamesUnderTest: string[] | undefined,
   ): jest.Config.InitialOptions {
     let config: jest.Config.InitialOptions;
+    // Decision read: `roots` may come from a preset. Writing `roots` to the raw config overrides the preset's, so build on the resolved value.
+    const roots = this.resolvedJestConfig.roots;
 
-    if (fileNamesUnderTest && this.jestConfig.roots) {
+    if (fileNamesUnderTest && roots) {
       // Make sure the file under test lives inside one of the roots
       config = {
         ...this.jestConfig,
         roots: [
-          ...this.jestConfig.roots,
+          ...roots,
           ...new Set(fileNamesUnderTest.map((file) => path.dirname(file))),
         ],
       };

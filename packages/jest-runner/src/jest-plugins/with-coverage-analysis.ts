@@ -7,6 +7,7 @@ import { propertyPath } from '@stryker-mutator/util';
 import semver from 'semver';
 
 import { JestWrapper } from '../utils/jest-wrapper.js';
+import { ResolvedJestConfig } from '../utils/resolved-jest-config.js';
 
 import { state } from './messaging.cjs';
 
@@ -34,8 +35,13 @@ function getJestDefaults(jestWrapper: JestWrapper) {
   }
 }
 
+/**
+ * @param jestConfig The raw config to add the overrides to.
+ * @param resolvedConfig The resolved config, to base decisions on (see {@link ResolvedJestConfig}).
+ */
 export function withCoverageAnalysis(
   jestConfig: Config.InitialOptions,
+  resolvedConfig: ResolvedJestConfig,
   coverageAnalysis: CoverageAnalysis,
   jestWrapper: JestWrapper,
 ): Config.InitialOptions {
@@ -44,9 +50,9 @@ export function withCoverageAnalysis(
     return jestConfig;
   } else {
     const overrides: Config.InitialOptions = {};
-    overrideEnvironment(jestConfig, overrides, jestWrapper);
+    overrideEnvironment(resolvedConfig, overrides, jestWrapper);
     if (coverageAnalysis === 'perTest') {
-      setupFramework(jestConfig, overrides, jestWrapper);
+      setupFramework(jestConfig, resolvedConfig, overrides, jestWrapper);
     }
     return { ...jestConfig, ...overrides };
   }
@@ -54,13 +60,14 @@ export function withCoverageAnalysis(
 
 export function withHitLimit(
   jestConfig: Config.InitialOptions,
+  resolvedConfig: ResolvedJestConfig,
   hitLimit: number | undefined,
   jestWrapper: JestWrapper,
 ): Config.InitialOptions {
   // Override with Stryker specific test environment to capture coverage analysis
   if (typeof hitLimit === 'number') {
     const overrides: Config.InitialOptions = {};
-    overrideEnvironment(jestConfig, overrides, jestWrapper);
+    overrideEnvironment(resolvedConfig, overrides, jestWrapper);
     return { ...jestConfig, ...overrides };
   } else {
     return jestConfig;
@@ -73,12 +80,16 @@ export function withHitLimit(
  */
 function setupFramework(
   jestConfig: Config.InitialOptions,
+  resolvedConfig: ResolvedJestConfig,
   overrides: Config.InitialOptions,
   jestWrapper: JestWrapper,
 ) {
   const testRunner =
-    jestConfig.testRunner ?? getJestDefaults(jestWrapper).testRunner;
-  if (testRunner === 'jest-jasmine2') {
+    resolvedConfig.get('testRunner') ?? getJestDefaults(jestWrapper).testRunner;
+  // Normalized by jest, the test runner is a resolved path, e.g. '/.../node_modules/jest-jasmine2/build/index.js'.
+  // The raw name is only seen when normalizing failed.
+  if (testRunner === 'jest-jasmine2' || isJasmine2Path(testRunner)) {
+    // Jest concatenates the preset's `setupFilesAfterEnv` with the raw ones, so adding to the raw value is enough here.
     overrides.setupFilesAfterEnv = [
       path.resolve(
         path.dirname(fileURLToPath(import.meta.url)),
@@ -93,19 +104,24 @@ function setupFramework(
       `The @stryker-mutator/jest-runner doesn't support ${propertyPath<StrykerOptions>()(
         'coverageAnalysis',
       )} "perTest" with "jestConfig.testRunner": "${
-        jestConfig.testRunner
+        testRunner
       }". Please open an issue if you want support for this: https://github.com/stryker-mutator/stryker-js/issues`,
     );
   }
 }
 
+function isJasmine2Path(testRunner: string): boolean {
+  return /[\\/]jest-jasmine2[\\/]/.test(testRunner);
+}
+
 function overrideEnvironment(
-  jestConfig: Config.InitialOptions,
+  resolvedConfig: ResolvedJestConfig,
   overrides: Config.InitialOptions,
   jestWrapper: JestWrapper,
 ): void {
   const originalJestEnvironment =
-    jestConfig.testEnvironment ?? getJestDefaults(jestWrapper).testEnvironment;
+    resolvedConfig.get('testEnvironment') ??
+    getJestDefaults(jestWrapper).testEnvironment;
   state.jestEnvironment = nameEnvironment(originalJestEnvironment);
   overrides.testEnvironment = jestEnvironmentGenericFileName;
 }
