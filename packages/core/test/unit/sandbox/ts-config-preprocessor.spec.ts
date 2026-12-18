@@ -137,6 +137,75 @@ describe(TSConfigPreprocessor.name, () => {
     );
   });
 
+  it('should not rewrite "empty" project-references', async () => {
+    // Arrange
+    const sutFile = path.resolve('tsconfig.proj.json');
+    fsTestDouble.files[sutFile] = serializeTSConfig({
+      references: [{ path: '' }],
+    });
+    fsTestDouble.files[tsconfigFileName] = serializeTSConfig({
+      references: [{ path: '../../proj/tsconfig.proj.json' }],
+    });
+    const project = new Project(
+      fsTestDouble,
+      fsTestDouble.toFileDescriptions(),
+    );
+    testInjector.options.tsconfigFile = sutFile;
+
+    // Act
+    await sut.preprocess(project);
+
+    // Assert
+    expect(await project.files.get(sutFile)!.readContent()).eq(
+      serializeTSConfig({ references: [{ path: '' }] }),
+    );
+    expect(await project.files.get(tsconfigFileName)!.readContent()).eq(
+      serializeTSConfig({
+        references: [{ path: '../../../../proj/tsconfig.proj.json' }],
+      }),
+    );
+  });
+
+  it('should resolve "extends" paths that end with a slash', async () => {
+    const referencedFileName = path.resolve('src/tsconfig.json');
+    fsTestDouble.files[tsconfigFileName] = serializeTSConfig({
+      references: [{ path: 'src/' }],
+    });
+    fsTestDouble.files[referencedFileName] = serializeTSConfig({
+      extends: '../../../tsconfig.base.json',
+    });
+
+    const project = new Project(
+      fsTestDouble,
+      fsTestDouble.toFileDescriptions(),
+    );
+    await sut.preprocess(project);
+    expect(await project.files.get(tsconfigFileName)!.readContent()).eq(
+      serializeTSConfig({
+        references: [{ path: 'src/' }],
+      }),
+    );
+    expect(await project.files.get(referencedFileName)!.readContent()).eq(
+      serializeTSConfig({
+        extends: '../../../../../tsconfig.base.json',
+      }),
+    );
+  });
+
+  it('should ignore an invalid tsconfig file', async () => {
+    fsTestDouble.files[tsconfigFileName] = '{ invalid json }';
+    const project = new Project(
+      fsTestDouble,
+      fsTestDouble.toFileDescriptions(),
+    );
+
+    await sut.preprocess(project);
+
+    expect(await project.files.get(tsconfigFileName)!.readContent()).eq(
+      '{ invalid json }',
+    );
+  });
+
   it('should rewrite "exclude" array items located outside of the sandbox', async () => {
     fsTestDouble.files[tsconfigFileName] = serializeTSConfig({
       exclude: ['./**/*', '../foo.ts'],

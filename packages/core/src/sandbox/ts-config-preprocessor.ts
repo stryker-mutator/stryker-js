@@ -50,7 +50,7 @@ export function resolveProjectReferencePath(reference: {
   const project = reference.path.replace(/\\/g, '/');
   return project.endsWith('.json')
     ? project
-    : `${project.replace(/\/+$/, '')}${project ? '/' : ''}tsconfig.json`;
+    : `${project.replace(/\/$/, '')}${project ? '/' : ''}tsconfig.json`;
 }
 /**
  * A helper class that rewrites `references` and `extends` file paths if they end up falling outside of the sandbox.
@@ -84,13 +84,12 @@ export class TSConfigPreprocessor implements FilePreprocessor {
     if (this.options.inPlace) {
       // If stryker is running 'inPlace', we don't have to change the tsconfig file
       return;
-    } else {
-      this.touched.clear();
-      await this.rewriteTSConfigFile(
-        project,
-        path.resolve(this.options.tsconfigFile),
-      );
     }
+    this.touched.clear();
+    await this.rewriteTSConfigFile(
+      project,
+      path.resolve(this.options.tsconfigFile),
+    );
   }
 
   private async rewriteTSConfigFile(
