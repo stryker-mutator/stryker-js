@@ -980,6 +980,38 @@ describe('babel-transformer', () => {
       act(ast);
       expect(mutantCollector.mutants).lengthOf(0);
     });
+
+    it('should compare the range with file locations when the script has an offset (#6378)', () => {
+      // The script starts on the 11th line of the file (for example inside a `<script>` tag)
+      ast.offset = { line: 10, column: 8 };
+      context.mutateDescription = range(13, 0, 17, 0);
+      act(ast);
+      expect(mutantCollector.mutants).lengthOf(1);
+      expect(mutantCollector.mutants[0].mutatorName).eq('blockMutatorForTest');
+    });
+
+    it('should not compare the range with script-relative locations when the script has an offset', () => {
+      ast.offset = { line: 10, column: 8 };
+      context.mutateDescription = range(3, 0, 7, 0);
+      act(ast);
+      expect(mutantCollector.mutants).lengthOf(0);
+    });
+
+    it('should offset the columns on the first line of a script with an offset', () => {
+      ast = createJSAst({ originFileName: 'foo.html', rawContent: '{}' });
+      ast.offset = { line: 2, column: 8 };
+      context.mutateDescription = range(3, 8, 3, 10);
+      act(ast);
+      expect(mutantCollector.mutants).lengthOf(1);
+    });
+
+    it('should not match script-relative columns on the first line of a script with an offset', () => {
+      ast = createJSAst({ originFileName: 'foo.html', rawContent: '{}' });
+      ast.offset = { line: 2, column: 8 };
+      context.mutateDescription = range(3, 0, 3, 2);
+      act(ast);
+      expect(mutantCollector.mutants).lengthOf(0);
+    });
   });
 
   describe('header', () => {
