@@ -424,6 +424,20 @@ describe(VitestTestRunner.name, () => {
       );
     });
 
+    it('should preserve a serialized stack without a message', async () => {
+      const stack =
+        'TypeError: missing input\n    at parse (formatter.js:8:13)';
+      const error = Object.assign(Object.create(null), { stack });
+      vitestStub.state.errorsSet.add(error);
+
+      const result = await sut.dryRun(factory.dryRunOptions());
+
+      assertions.expectErrored(result);
+      expect(result.errorMessage).to.equal(
+        `An error occurred outside of a test run: ${stack}`,
+      );
+    });
+
     it('should keep a changed message when the stack still has the original message', async () => {
       const stack = 'Error: network unavailable\n    at load (page.js:3:1)';
       vitestStub.state.errorsSet.add({

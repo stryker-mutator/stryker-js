@@ -75,6 +75,9 @@ function formatUnhandledError(error: unknown): string {
   if (error && typeof error === 'object' && !(error instanceof Error)) {
     // Vitest serializes errors before sending them from the browser or worker.
     const { name, message, stack } = error as Record<string, unknown>;
+    if (typeof message !== 'string' && typeof stack === 'string' && stack) {
+      return stack;
+    }
     if (typeof message === 'string') {
       const header =
         typeof name === 'string' && name ? `${name}: ${message}` : message;
