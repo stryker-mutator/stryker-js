@@ -10,6 +10,7 @@ import {
   StrykerOptions,
   FileDescriptions,
   MutateDescription,
+  touchesChangedLine,
 } from '@stryker-mutator/api/core';
 import { Logger } from '@stryker-mutator/api/logging';
 import { TestResult, TestStatus } from '@stryker-mutator/api/test-runner';
@@ -90,7 +91,11 @@ export class IncrementalDiffer {
     return (
       mutate === true ||
       (Array.isArray(mutate) &&
-        mutate.some((range) => locationIncluded(range, mutant.location)))
+        mutate.some(
+          (range) =>
+            locationIncluded(range, mutant.location) &&
+            touchesChangedLine(range, mutant.location),
+        ))
     );
   }
 

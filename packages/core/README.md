@@ -75,3 +75,20 @@ async function main() {
 ```
 
 Stryker is written in TypeScript, so it is recommended to use Typescript as well to get the best developer experience.
+
+### Mutating lines in a pull request
+
+From the project root, generate a plain Git patch for the same checkout that
+Stryker will test. The example compares tracked files against HEAD. Substitute
+a merge base for HEAD when testing a branch.
+
+```sh
+git -c core.quotePath=false diff --relative --default-prefix --output=changes.patch HEAD
+npx stryker run --mutateFromDiff changes.patch
+```
+
+`mutateFromDiff` limits the configured `mutate` files and ranges to syntax nodes
+touching at least one added or replaced line. Changing one operand of a multiline
+condition can select the whole condition without selecting its siblings.
+Context and removed lines do not select mutants. Paths must use the default
+Git prefixes without quoting. An empty patch selects no mutants.

@@ -24,6 +24,7 @@ Options:
   --allowEmpty                                 Allows stryker to exit without any errors in cases where no tests are found 
   --incrementalFile <file>                     Specify the file to use for incremental mode.
   --force                                      Run all mutants, even if --incremental is provided and an incremental file exists. Can be used to force a rebuild of the incremental file.
+  --mutateFromDiff <file>                      Limit mutation testing to nodes overlapping added lines in a Git patch.
   -m, --mutate <filesToMutate>                 With \`mutate\` you configure the subset of files or just one specific file to be mutated. These should be your _production code files_, and definitely not your test files. (Whereas with \`ignorePatterns\` you prevent non-relevant files from being copied to the sandbox directory in the first place)
   The default will try to guess your production code files based on sane defaults. It reads like this:
   - Include all js-like files inside the \`src\` or \`lib\` dir
@@ -86,6 +87,7 @@ Options:
   --allowEmpty                                 Allows stryker to exit without any errors in cases where no tests are found 
   --incrementalFile <file>                     Specify the file to use for incremental mode.
   --force                                      Run all mutants, even if --incremental is provided and an incremental file exists. Can be used to force a rebuild of the incremental file.
+  --mutateFromDiff <file>                      Limit mutation testing to nodes overlapping added lines in a Git patch.
   -m, --mutate <filesToMutate>                 With \`mutate\` you configure the subset of files or just one specific file to be mutated. These should be your _production code files_, and definitely not your test files. (Whereas with \`ignorePatterns\` you prevent non-relevant files from being copied to the sandbox directory in the first place)
   The default will try to guess your production code files based on sane defaults. It reads like this:
   - Include all js-like files inside the \`src\` or \`lib\` dir
