@@ -21,6 +21,7 @@ const replacements = new Map([
   ['trim', null],
   ['trimEnd', 'trimStart'],
   ['min', 'max'],
+  ['floor', 'ceil'],
   ['setDate', 'setTime'],
   ['setFullYear', 'setMonth'],
   ['setHours', 'setMinutes'],
