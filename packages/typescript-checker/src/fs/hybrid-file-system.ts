@@ -30,12 +30,16 @@ export class HybridFileSystem {
     }
   }
 
-  public watchFile(fileName: string, watcher: ts.FileWatcherCallback): void {
+  public watchFile(
+    fileName: string,
+    watcher: ts.FileWatcherCallback,
+  ): ts.FileWatcher {
     const file = this.getFile(fileName);
     if (file) {
       this.log.trace('Registering watcher for file "%s"', fileName);
-      file.watcher = watcher;
+      return file.watch(watcher);
     }
+    return { close() {} };
   }
 
   public getFile(fileName: string): ScriptFile | undefined {
