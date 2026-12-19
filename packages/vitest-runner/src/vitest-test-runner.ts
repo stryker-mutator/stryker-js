@@ -239,6 +239,7 @@ export class VitestTestRunner implements TestRunner {
 
   public async dryRun(options: DryRunOptions): Promise<DryRunResult> {
     this.ctx!.provide('mode', 'dry-run');
+    this.#setIncludeTaskLocation(true);
 
     // If testFilter is provided, use those files directly instead of relying on related files
     // We still need to pass relatedFiles for vitest to properly resolve the test files
@@ -271,6 +272,7 @@ export class VitestTestRunner implements TestRunner {
 
   public async mutantRun(options: MutantRunOptions): Promise<MutantRunResult> {
     this.ctx!.provide('mode', 'mutant');
+    this.#setIncludeTaskLocation(false);
     this.ctx!.provide('hitLimit', options.hitLimit);
     this.ctx!.provide('mutantActivation', options.mutantActivation);
     this.ctx!.provide('activeMutant', options.activeMutant.id);
@@ -281,6 +283,16 @@ export class VitestTestRunner implements TestRunner {
     const hitCount = this.readHitCount();
     const timeOut = determineHitLimitReached(hitCount, options.hitLimit);
     return toMutantRunResult(timeOut ?? dryRunResult);
+  }
+
+  /**
+   * Test locations are expensive and only the dry run uses them. Takes effect on the next run.
+   */
+  #setIncludeTaskLocation(includeTaskLocation: boolean) {
+    this.ctx!.config.includeTaskLocation = includeTaskLocation;
+    this.ctx!.projects.forEach((project) => {
+      project.config.includeTaskLocation = includeTaskLocation;
+    });
   }
 
   private async run({

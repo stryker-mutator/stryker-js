@@ -248,6 +248,49 @@ describe(VitestTestRunner.name, () => {
     });
   });
 
+  describe('task location', () => {
+    let includeTaskLocationPerRun: Array<Array<boolean | undefined>>;
+
+    beforeEach(async () => {
+      const createProject = () => ({ config: { setupFiles: [], browser: {} } });
+      vitestStub.projects = [
+        createProject(),
+        createProject(),
+      ] as unknown as Vitest['projects'];
+      const configs: Array<{ includeTaskLocation?: boolean }> = [
+        vitestStub.config,
+        ...vitestStub.projects.map((project) => project.config),
+      ];
+      vitestStub.start.callsFake(() => {
+        includeTaskLocationPerRun.push(
+          configs.map((config) => config.includeTaskLocation),
+        );
+        return Promise.resolve({ testModules: [], unhandledErrors: [] });
+      });
+      await sut.init();
+      includeTaskLocationPerRun = [];
+    });
+
+    it('should include task locations during a dry run', async () => {
+      await sut.dryRun(factory.dryRunOptions());
+      expect(includeTaskLocationPerRun).deep.eq([[true, true, true]]);
+    });
+
+    it('should exclude task locations during a mutant run', async () => {
+      await sut.mutantRun(factory.mutantRunOptions());
+      expect(includeTaskLocationPerRun).deep.eq([[false, false, false]]);
+    });
+
+    it('should include task locations again during a dry run after a mutant run', async () => {
+      await sut.mutantRun(factory.mutantRunOptions());
+      await sut.dryRun(factory.dryRunOptions());
+      expect(includeTaskLocationPerRun).deep.eq([
+        [false, false, false],
+        [true, true, true],
+      ]);
+    });
+  });
+
   describe('test collection failures', () => {
     beforeEach(async () => {
       await sut.init();
