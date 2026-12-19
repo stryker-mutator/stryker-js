@@ -87,7 +87,10 @@ function toBabelLineNumber(range: MutateDescription): MutateDescription {
   if (typeof range === 'boolean') {
     return range;
   } else {
-    return range.map(({ start, end }) => ({
+    return range.map(({ start, end, changedLines }) => ({
+      ...(changedLines && {
+        changedLines: changedLines.map((line) => line + 1),
+      }),
       start: {
         column: start.column,
         line: start.line + 1,

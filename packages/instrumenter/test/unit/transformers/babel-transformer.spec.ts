@@ -943,6 +943,19 @@ describe('babel-transformer', () => {
       ];
     }
 
+    it('mutates a block spanning a changed line but skips the adjacent calls', () => {
+      context.mutateDescription = [
+        {
+          start: { line: 1, column: 0 },
+          end: { line: 7, column: 16 },
+          changedLines: [4],
+        },
+      ];
+      act(ast);
+      expect(mutantCollector.mutants).lengthOf(1);
+      expect(mutantCollector.mutants[0].mutatorName).eq('blockMutatorForTest');
+    });
+
     it('should mutate a node that matches the a single line range', () => {
       context.mutateDescription = range(2, 12, 2, 15);
       act(ast);
