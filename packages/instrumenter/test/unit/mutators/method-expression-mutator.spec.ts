@@ -305,6 +305,7 @@ describe(sut.name, () => {
       ['toLowerCase', 'toUpperCase'],
       ['trimEnd', 'trimStart'],
       ['min', 'max'],
+      ['floor', 'ceil'],
       ['setDate', 'setTime'],
       ['setFullYear', 'setMonth'],
       ['setHours', 'setMinutes'],
