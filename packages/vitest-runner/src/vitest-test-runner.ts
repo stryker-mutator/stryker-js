@@ -274,13 +274,43 @@ export class VitestTestRunner implements TestRunner {
     this.ctx!.provide('hitLimit', options.hitLimit);
     this.ctx!.provide('mutantActivation', options.mutantActivation);
     this.ctx!.provide('activeMutant', options.activeMutant.id);
-    const dryRunResult = await this.run({
-      testIds: options.testFilter,
-      relatedFiles: [options.sandboxFileName],
-    });
+    const dryRunResult = await this.#withMutantTimeout(() =>
+      this.run({
+        testIds: options.testFilter,
+        relatedFiles: [options.sandboxFileName],
+      }),
+    );
     const hitCount = this.readHitCount();
     const timeOut = determineHitLimitReached(hitCount, options.hitLimit);
     return toMutantRunResult(timeOut ?? dryRunResult);
+  }
+
+  /**
+   * Runs the callback with the `testTimeout` and `hookTimeout` of each project set to `vitest.mutantTimeout`,
+   * and restores the configured timeouts afterwards, so the dry run keeps the timeouts of the vitest config.
+   */
+  async #withMutantTimeout<T>(run: () => Promise<T>): Promise<T> {
+    const { mutantTimeout } = this.options.vitest;
+    if (mutantTimeout === undefined) {
+      return run();
+    }
+    const configuredTimeouts = this.ctx!.projects.map(({ config }) => ({
+      config,
+      testTimeout: config.testTimeout,
+      hookTimeout: config.hookTimeout,
+    }));
+    configuredTimeouts.forEach(({ config }) => {
+      config.testTimeout = mutantTimeout;
+      config.hookTimeout = mutantTimeout;
+    });
+    try {
+      return await run();
+    } finally {
+      configuredTimeouts.forEach(({ config, testTimeout, hookTimeout }) => {
+        config.testTimeout = testTimeout;
+        config.hookTimeout = hookTimeout;
+      });
+    }
   }
 
   private async run({
