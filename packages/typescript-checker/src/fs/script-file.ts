@@ -17,7 +17,18 @@ export class ScriptFile {
     this.touch();
   }
 
-  public watcher: ts.FileWatcherCallback | undefined;
+  private readonly watchers = new Set<ts.FileWatcherCallback>();
+
+  public watch(callback: ts.FileWatcherCallback): ts.FileWatcher {
+    // Each registration has its own lifecycle, even if callbacks are identical.
+    const watcher: ts.FileWatcherCallback = (...args) => callback(...args);
+    this.watchers.add(watcher);
+    return {
+      close: () => {
+        this.watchers.delete(watcher);
+      },
+    };
+  }
 
   public mutate(mutant: Pick<Mutant, 'location' | 'replacement'>): void {
     this.guardMutationIsWatched();
@@ -48,15 +59,17 @@ export class ScriptFile {
   }
 
   private guardMutationIsWatched() {
-    if (!this.watcher) {
+    if (!this.watchers.size) {
       throw new Error(
         `Tried to check file "${this.fileName}" (which is part of your typescript project), but no watcher is registered for it. Changes would go unnoticed. This probably means that you need to expand the files that are included in your project.`,
       );
     }
   }
 
-  private touch(): void {
-    this.modifiedTime = new Date();
-    this.watcher?.(this.fileName, ts.FileWatcherEventKind.Changed);
+  public touch(modifiedTime = new Date()): void {
+    this.modifiedTime = modifiedTime;
+    for (const watcher of this.watchers) {
+      watcher(this.fileName, ts.FileWatcherEventKind.Changed);
+    }
   }
 }

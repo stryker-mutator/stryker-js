@@ -52,6 +52,8 @@ export class TypescriptCompiler
   private readonly sourceFiles: SourceFiles = new Map();
   private readonly _nodes = new Map<string, TSFileNode>();
   private lastMutants: Mutant[] = [];
+  private lastCheckCompletedTime = 0;
+  private initialized = false;
 
   constructor(
     private readonly log: Logger,
@@ -93,19 +95,8 @@ export class TypescriptCompiler
           }
           return this.fs.getFile(fileName)?.modifiedTime;
         },
-        watchFile: (fileName: string, callback: ts.FileWatcherCallback) => {
-          const file = this.fs.getFile(fileName);
-
-          if (file) {
-            file.watcher = callback;
-          }
-
-          return {
-            close: () => {
-              delete this.fs.getFile(fileName)!.watcher;
-            },
-          };
-        },
+        watchFile: (fileName, callback) =>
+          this.fs.watchFile(fileName, callback),
         writeFile: (fileName, data) => {
           this.fs.writeFile(fileName, data);
         },
@@ -120,13 +111,33 @@ export class TypescriptCompiler
         const program = ts.createEmitAndSemanticDiagnosticsBuilderProgram(
           ...args,
         );
-        if (this._nodes.size) {
+        if (this.initialized) {
           return program;
         }
+        const rootFiles = new Set(program.getProgram().getRootFileNames());
+        const configFilePath = program.getCompilerOptions().configFilePath;
         program
           .getSourceFiles()
           .filter(filterDependency)
           .forEach((file) => {
+            if (
+              typeof configFilePath === 'string' &&
+              !rootFiles.has(file.fileName)
+            ) {
+              // The solution builder only watches root files. Invalidate the importing
+              // project's config when a non-root source file changes, without adding it
+              // to the root files or relying on private TypeScript APIs.
+              const configFile = this.fs.getFile(configFilePath)!;
+              this.fs.watchFile(file.fileName, () => {
+                // A config change must be newer than the previous build's output,
+                // even when a mutation is applied in the same millisecond.
+                configFile.touch(
+                  new Date(
+                    Math.max(Date.now(), this.lastCheckCompletedTime + 1),
+                  ),
+                );
+              });
+            }
             this.sourceFiles.set(file.fileName, {
               fileName: file.fileName,
               imports: new Set(
@@ -176,6 +187,7 @@ export class TypescriptCompiler
       {},
     );
     compiler.build();
+    this.initialized = true;
     return await this.check([]);
   }
 
@@ -189,6 +201,7 @@ export class TypescriptCompiler
       file!.mutate(mutant);
     });
     await this.currentTask.promise;
+    this.lastCheckCompletedTime = Date.now();
     const errors = this.currentErrors;
     this.currentTask = new Task();
     this.currentErrors = [];
