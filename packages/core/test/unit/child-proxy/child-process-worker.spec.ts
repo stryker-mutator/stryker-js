@@ -200,15 +200,38 @@ describe(ChildProcessProxyWorker.name, () => {
     it('should handle unhandledRejection events', async () => {
       await processOnMessage(initMessage);
       const error = new Error('foobar');
-      processOnStub.withArgs('unhandledRejection').callArgWith(1, error);
+      processOnStub
+        .withArgs('unhandledRejection')
+        .callArgWith(1, error, Promise.resolve());
       expect(testInjector.logger.debug).calledWith(
         `UnhandledPromiseRejectionWarning: Unhandled promise rejection (rejection id: 1): ${errorToString(error)}`,
       );
     });
 
-    it('should handle rejectionHandled events', async () => {
+    it('should match rejection ids when promises are handled out of order', async () => {
       await processOnMessage(initMessage);
-      processOnStub.withArgs('rejectionHandled').callArgWith(1);
+      const first = Promise.resolve();
+      const second = Promise.resolve();
+      const unhandled = processOnStub.withArgs('unhandledRejection');
+      const handled = processOnStub.withArgs('rejectionHandled');
+
+      unhandled.callArgWith(1, 'first', first);
+      unhandled.callArgWith(1, 'second', second);
+      handled.callArgWith(1, second);
+      expect(testInjector.logger.debug).calledWith(
+        'PromiseRejectionHandledWarning: Promise rejection was handled asynchronously (rejection id: 2)',
+      );
+      handled.callArgWith(1, first);
+      expect(testInjector.logger.debug).calledWith(
+        'PromiseRejectionHandledWarning: Promise rejection was handled asynchronously (rejection id: 1)',
+      );
+    });
+
+    it('should use id 0 when handling an unknown rejection', async () => {
+      await processOnMessage(initMessage);
+      processOnStub
+        .withArgs('rejectionHandled')
+        .callArgWith(1, Promise.resolve());
       expect(testInjector.logger.debug).calledWith(
         'PromiseRejectionHandledWarning: Promise rejection was handled asynchronously (rejection id: 0)',
       );
