@@ -303,7 +303,9 @@ export class VitestTestRunner implements TestRunner {
         .map(({ test: name }) => escapeRegExp(name))
         .join('|');
       const regex = new RegExp(`(?:${regexTestNameFilter})\\s*$`);
-      testFilesToRun = parsedTests.map(({ file }) => file);
+      // A mutant can be covered by many tests from the same file. Vitest compares every test file
+      // against every filter entry, so pass each file once instead of once per covering test.
+      testFilesToRun = [...new Set(parsedTests.map(({ file }) => file))];
       this.ctx!.projects.forEach((project) => {
         project.config.testNamePattern = regex;
       });
