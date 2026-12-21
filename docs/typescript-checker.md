@@ -17,7 +17,7 @@ This plugin enables type checking on mutants, so you won't have to waste time on
 
 First, install Stryker itself (you can follow the [getting started](./getting-started.md))
 
-Next, install this package:
+Install the checker alongside the TypeScript compiler used by your project.
 
 ```bash
 npm install --save-dev @stryker-mutator/typescript-checker
@@ -25,17 +25,29 @@ npm install --save-dev @stryker-mutator/typescript-checker
 
 ## Configuring
 
-You can configure the typescript checker in the `stryker.config.json` (or `stryker.config.js`) file.
+Enable the checker in `stryker.config.json`. Stryker selects the implementation from the version of its `typescript` peer.
 
 ```json
 {
-  "checkers": ["typescript"],
-  "tsconfigFile": "tsconfig.json",
-  "typescriptChecker": {
-    "prioritizePerformanceOverAccuracy": true
-  }
+  "checkers": ["typescript"]
 }
 ```
+
+| Installed TypeScript | Behavior |
+| --- | --- |
+| 3.6 through 6.x | Uses the classic checker, including support for project references. |
+| 7.0.x | Unsupported. Upgrade to TypeScript 7.1 or later. |
+| 7.1 and later | Uses the native compiler API for a single project. |
+
+### Migrating from the native preview
+
+Remove `typescriptChecker.experimentalNativePreview` from your configuration.
+If you used the `@typescript/native` alias, install TypeScript 7.1 or later directly as `typescript` in the project that runs Stryker.
+For example, run `npm install --save-dev typescript@7.1.2`.
+With TypeScript 6 installed as `typescript`, the checker stays classic even if a newer compiler is available under an alias.
+
+The native checker checks one mutant at a time to identify changes that cause errors in other files.
+It ignores `prioritizePerformanceOverAccuracy`. For projects with references, use TypeScript 6 or point `tsconfigFile` at an individual project without references.
 
 ### `tsconfigFile` [`string`]
 
@@ -55,44 +67,12 @@ _Note: the following compiler options are always overridden by @stryker-mutator/
 }
 ```
 
-### `typescriptChecker.experimentalNativePreview` [`boolean`]
-
-Default: `false`
-
-The native checker requires TypeScript `>=7.1.0 <8` and a single project. Enable it in `stryker.config.json`.
-
-```json
-{
-  "checkers": ["typescript"],
-  "typescriptChecker": {
-    "experimentalNativePreview": true
-  }
-}
-```
-
-If your project already uses a supported TypeScript version directly, no alias is required.
-To install it directly, run the following command.
-
-```bash
-npm install --save-dev typescript@7.1.2
-```
-
-If other tools still need the classic TypeScript API, keep your existing `typescript` dependency and install the native compiler under the `@typescript/native` alias.
-If you used the TypeScript 7.0 preview, run the same command to upgrade the alias. Your Stryker configuration stays the same.
-
-```bash
-npm install --save-dev @typescript/native@npm:typescript@7.1.2
-```
-
-The native checker checks one mutant at a time so it can identify the change that caused an error in another file.
-It ignores `prioritizePerformanceOverAccuracy`. It does not support project references.
-For projects that need references, use the classic checker with TypeScript 6 or earlier.
-
 ### `typescriptChecker.prioritizePerformanceOverAccuracy` [`boolean`]
 
 Default: `true`
 
-Sets the performance strategy for the typescript-checker. Defaults to `true` which the fastest strategy with the consequence of losing some accuracy. The accuracy that is lost comes down to having mutants with a status other than `CompileError` while they should have this status. This result in a report that may not be 100% accurate. Setting this option to `false` results in an accurate report but may take (way) longer.
+The classic checker can check multiple mutants together to improve speed. Grouping can leave some compiler errors undetected.
+Set this option to `false` to check mutants individually for greater accuracy.
 
 ## Peer dependencies
 

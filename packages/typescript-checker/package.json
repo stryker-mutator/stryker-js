@@ -52,16 +52,11 @@
     "@stryker-mutator/test-helpers": "workspace:*",
     "@types/semver": "7.8.0",
     "@typescript/native": "npm:typescript@7.1.2",
-    "tslib": "2.8.1"
+    "tslib": "2.8.1",
+    "typescript": "6.0.3"
   },
   "peerDependencies": {
     "@stryker-mutator/core": "workspace:*",
-    "@typescript/native": ">=7.1.0 <8",
-    "typescript": ">=3.6"
-  },
-  "peerDependenciesMeta": {
-    "@typescript/native": {
-      "optional": true
-    }
+    "typescript": ">=3.6.0 <7.0.0 || >=7.1.0"
   }
 }

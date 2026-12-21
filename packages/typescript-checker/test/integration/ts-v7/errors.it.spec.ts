@@ -8,7 +8,7 @@ import { API } from '@typescript/native/sync';
 
 import { createTypescriptChecker } from '../../../src/index.js';
 import { NativeTypescriptChecker } from '../../../src/ts-native/native-typescript-checker.js';
-import { TypescriptCheckerOptionsWithStrykerOptions } from '../../../src/typescript-checker-options-with-stryker-options.js';
+import { useNativeCompiler } from './use-native-compiler.js';
 
 const resolveTestResource = path.resolve.bind(
   path,
@@ -29,12 +29,7 @@ describe('Typescript checker (native) errors', () => {
   });
 
   function createSut(tsconfigFile: string): NativeTypescriptChecker {
-    (
-      testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
-    ).typescriptChecker = {
-      prioritizePerformanceOverAccuracy: true,
-      experimentalNativePreview: true,
-    };
+    useNativeCompiler();
     testInjector.options.tsconfigFile = tsconfigFile;
     sut = testInjector.injector.injectFunction(
       createTypescriptChecker,

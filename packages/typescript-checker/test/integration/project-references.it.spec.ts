@@ -30,7 +30,6 @@ describe('Typescript checker on a project with project references', () => {
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
       prioritizePerformanceOverAccuracy: true,
-      experimentalNativePreview: false,
     };
     testInjector.options.tsconfigFile =
       resolveTestResource('tsconfig.root.json');

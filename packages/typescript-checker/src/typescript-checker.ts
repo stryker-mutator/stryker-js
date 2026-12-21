@@ -19,6 +19,7 @@ import { split, strykerReportBugUrl } from '@stryker-mutator/util';
 import * as pluginTokens from './plugin-tokens.js';
 import { TypescriptCompiler } from './typescript-compiler.js';
 import { createGroups } from './grouping/create-groups.js';
+import { getCompilerKind } from './typescript-module.js';
 import { toPosixFileName } from './tsconfig-helpers.js';
 import { TSFileNode } from './grouping/ts-file-node.js';
 import { TypescriptCheckerOptionsWithStrykerOptions } from './typescript-checker-options-with-stryker-options.js';
@@ -46,15 +47,12 @@ function typescriptCheckerLoggerFactory(
 
 create.inject = tokens(commonTokens.injector);
 export function create(injector: Injector<PluginContext>): Checker {
-  const options = injector.resolve(
-    commonTokens.options,
-  ) as TypescriptCheckerOptionsWithStrykerOptions;
   const checkerInjector = injector.provideFactory(
     commonTokens.logger,
     typescriptCheckerLoggerFactory,
     Scope.Transient,
   );
-  if (options.typescriptChecker?.experimentalNativePreview) {
+  if (getCompilerKind() === 'native') {
     return checkerInjector
       .provideClass(pluginTokens.tsCompiler, NativeTypescriptCompiler)
       .injectClass(NativeTypescriptChecker);

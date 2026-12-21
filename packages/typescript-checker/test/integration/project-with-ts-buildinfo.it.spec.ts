@@ -28,7 +28,6 @@ describe('project-with-ts-buildinfo', () => {
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
       prioritizePerformanceOverAccuracy: true,
-      experimentalNativePreview: false,
     };
     testInjector.options.tsconfigFile = resolveTestResource('tsconfig.json');
     const sut = testInjector.injector.injectFunction(

@@ -1,7 +1,6 @@
 import path from 'path';
 
 import ts from 'typescript';
-import semver from 'semver';
 
 // Override some compiler options that have to do with code quality. When mutating, we're not interested in the resulting code quality
 // See https://github.com/stryker-mutator/stryker-js/issues/391 for more info
@@ -31,19 +30,6 @@ const LOW_EMIT_OPTIONS_FOR_PROJECT_REFERENCES: Readonly<
   declarationMap: true,
   declaration: true,
 });
-
-export function guardTSVersion(version = ts.version): void {
-  if (semver.gte(version, '7.0.0')) {
-    throw new Error(
-      'The classic TypeScript checker requires TypeScript 6 or earlier. For a single project with TypeScript 7.1, enable "typescriptChecker": { "experimentalNativePreview": true }.',
-    );
-  }
-  if (!semver.satisfies(version, '>=3.6', { includePrerelease: true })) {
-    throw new Error(
-      `@stryker-mutator/typescript-checker only supports typescript@3.6 or higher. Found typescript@${version}`,
-    );
-  }
-}
 
 /**
  * Determines whether or not to use `--build` mode based on "references" being there in the config file

@@ -7,12 +7,12 @@ import { Mutant, StrykerOptions } from '@stryker-mutator/api/core';
 import { Logger } from '@stryker-mutator/api/logging';
 import { tokens, commonTokens } from '@stryker-mutator/api/plugin';
 
+import { loadTypescriptNative } from '../typescript-module.js';
 import { overrideOptions, toPosixFileName } from '../tsconfig-helpers.js';
 
-import { loadTypescriptNative } from './load-typescript-native.js';
 import { positionToOffset } from './text-helpers.js';
 
-/** Native checking is opt-in and supports one project at a time. */
+/** Native checking supports one project at a time. */
 export class NativeTypescriptCompiler {
   public static inject = tokens(commonTokens.logger, commonTokens.options);
 
@@ -47,7 +47,7 @@ export class NativeTypescriptCompiler {
         'references' in parsed.config
       ) {
         throw new Error(
-          `Project references (in "${this.tsconfigFile}") are not supported with "typescriptChecker": { "experimentalNativePreview": true }. Please configure a tsconfig file without "references", or use the classic checker.`,
+          `Project references (in "${this.tsconfigFile}") are not supported by the native TypeScript checker. Use a tsconfig file without "references" or install TypeScript 6 for the classic checker.`,
         );
       }
       const baseline = api.createSnapshot({

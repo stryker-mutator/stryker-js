@@ -82,7 +82,6 @@
     "tsx": "4.23.15",
     "vitest": "4.1.12",
     "typescript": "6.0.3",
-    "@typescript/native": "npm:typescript@7.1.2",
     "vite": "8.3.2",
     "webpack": "5.112.2",
     "webpack-cli": "7.2.3"

@@ -9,8 +9,7 @@ import * as pluginTokens from '../plugin-tokens.js';
 import { NativeTypescriptCompiler } from './native-typescript-compiler.js';
 
 /**
- * An experimental type checker implementation that uses the native TypeScript
- * compiler (TypeScript 7.1+) to validate mutants.
+ * Validate mutants with the native TypeScript compiler (TypeScript 7.1+).
  *
  * Check one mutant at a time so we can attribute errors in dependent files
  * to the change that caused them.
@@ -27,9 +26,7 @@ export class NativeTypescriptChecker implements Checker {
    * Starts the native typescript compiler and does a dry run
    */
   public async init(): Promise<void> {
-    this.logger.info(
-      'Using the experimental native TypeScript checker (TypeScript 7.1+).',
-    );
+    this.logger.info('Using the native TypeScript checker (TypeScript 7.1+).');
     try {
       const errors = await this.tsCompiler.init();
       if (errors) {

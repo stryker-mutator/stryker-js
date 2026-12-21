@@ -10,7 +10,6 @@ import { HybridFileSystem } from './fs/index.js';
 import {
   determineBuildModeEnabled,
   getSourceMappingURL,
-  guardTSVersion,
   overrideOptions,
   retrieveReferencedProjects,
   toPosixFileName,
@@ -63,7 +62,6 @@ export class TypescriptCompiler
   }
 
   public async init(): Promise<ts.Diagnostic[]> {
-    guardTSVersion();
     this.guardTSConfigFileExists();
     const buildModeEnabled = determineBuildModeEnabled(this.tsconfigFile);
 
