@@ -1057,9 +1057,6 @@ importers:
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1
-      lodash.groupby:
-        specifier: ~4.6.0
-        version: 4.6.0
       minimatch:
         specifier: ~10.2.4
         version: 10.2.6
@@ -1112,9 +1109,6 @@ importers:
       '@types/json-schema':
         specifier: 7.0.15
         version: 7.0.15
-      '@types/lodash.groupby':
-        specifier: 4.6.9
-        version: 4.6.9
       '@types/node':
         specifier: 24.13.3
         version: 24.13.3
@@ -7670,7 +7664,6 @@ packages:
       }
     cpu: [arm]
     os: [linux]
-    libc: [glibc]
 
   '@rollup/rollup-linux-arm-musleabihf@4.62.5':
     resolution:
@@ -8925,12 +8918,6 @@ packages:
     resolution:
       {
         integrity: sha512-sjE/MHnoAZAQYAKRXAbjTOiBKyGGErEM725bruRcmDdMa2vp1bjWPhApI7/i564PTyHlzc3vIGXLL6TFIpAxFg==,
-      }
-
-  '@types/lodash.groupby@4.6.9':
-    resolution:
-      {
-        integrity: sha512-z2xtCX2ko7GrqORnnYea4+ksT7jZNAvaOcLd6mP9M7J09RHvJs06W8BGdQQAX8ARef09VQLdeRilSOcfHlDQJQ==,
       }
 
   '@types/lodash@4.17.25':
@@ -16561,6 +16548,7 @@ packages:
         integrity: sha512-6TDAlDPZxUFCv+fuOkIoXT/V/f3Qbq8e37p+YOiYrUv3v9cc3/6x78VdfPgFVaB9dZYeLUfKgHRebpkm/oP2VQ==,
       }
     engines: { node: '>=0.10.0' }
+    deprecated: Please migrate to image-size@2.x
     hasBin: true
 
   immer@9.0.21:
@@ -19580,12 +19568,6 @@ packages:
     resolution:
       {
         integrity: sha512-uHaJFihxmJcEX3kT4I23ABqKKalJ/zDrDg0lsFtc1h+3uw49SIJ5beyhx5ExVRti3AvKoOJngIj7xz3oylPdWQ==,
-      }
-
-  lodash.groupby@4.6.0:
-    resolution:
-      {
-        integrity: sha512-5dcWxm23+VAoz+awKmBaiBvzox8+RqMgFhi7UvX9DHZr2HdxHXM/Wrf8cfKpsW37RNrvtPn6hSwNqurSILbmJw==,
       }
 
   lodash.isequal@4.5.0:
@@ -34066,7 +34048,7 @@ snapshots:
       emoji-regex: 10.6.0
       execa: 9.6.1
       json-rpc-2.0: 1.7.1
-      lodash.groupby: 4.6.0
+      jsonc-parser: 3.3.1
       minimatch: 10.2.6
       mutation-server-protocol: 0.4.1
       mutation-testing-elements: 3.8.4
@@ -34097,7 +34079,7 @@ snapshots:
       emoji-regex: 10.6.0
       execa: 9.6.1
       json-rpc-2.0: 1.7.1
-      lodash.groupby: 4.6.0
+      jsonc-parser: 3.3.1
       minimatch: 10.2.6
       mutation-server-protocol: 0.4.1
       mutation-testing-elements: 3.8.4
@@ -34128,7 +34110,7 @@ snapshots:
       emoji-regex: 10.6.0
       execa: 9.6.1
       json-rpc-2.0: 1.7.1
-      lodash.groupby: 4.6.0
+      jsonc-parser: 3.3.1
       minimatch: 10.2.6
       mutation-server-protocol: 0.4.1
       mutation-testing-elements: 3.8.4
@@ -35216,10 +35198,6 @@ snapshots:
       log4js: 6.9.1
     transitivePeerDependencies:
       - supports-color
-
-  '@types/lodash.groupby@4.6.9':
-    dependencies:
-      '@types/lodash': 4.17.25
 
   '@types/lodash@4.17.25': {}
 
@@ -43886,8 +43864,6 @@ snapshots:
   lodash.escape@4.0.1: {}
 
   lodash.flattendeep@4.4.0: {}
-
-  lodash.groupby@4.6.0: {}
 
   lodash.isequal@4.5.0: {}
 

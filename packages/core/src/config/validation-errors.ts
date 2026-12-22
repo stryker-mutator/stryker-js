@@ -1,7 +1,5 @@
 import { ErrorObject } from 'ajv';
 
-import groupby from 'lodash.groupby';
-
 /**
  * Convert AJV errors to human readable messages
  * @param allErrors The AJV errors to describe
@@ -127,12 +125,17 @@ function split<T>(items: T[], splitFn: (item: T) => boolean): [T[], T[]] {
  * @param typeErrors The type errors to merge by path
  */
 function mergeTypeErrorsByPath(typeErrors: ErrorObject[]): ErrorObject[] {
-  const typeErrorsByPath = groupby(typeErrors, (error) => error.instancePath);
-  return Object.values(typeErrorsByPath).map(mergeTypeErrors);
+  const typeErrorsByPath = Object.groupBy(
+    typeErrors,
+    (error) => error.instancePath,
+  );
+  return Object.values(typeErrorsByPath)
+    .filter((errors): errors is ErrorObject[] => errors !== undefined)
+    .map(mergeTypeErrors);
 
   function mergeTypeErrors(errors: ErrorObject[]): ErrorObject {
     const params = {
-      type: errors.map((error) => error.params.type).join(','),
+      type: errors.map((error) => String(error.params.type)).join(','),
     };
     return {
       ...errors[0],
@@ -150,7 +153,9 @@ function describeError(error: ErrorObject): string {
 
   switch (error.keyword) {
     case 'type': {
-      const expectedTypeDescription = error.params.type.split(',').join(' or ');
+      const expectedTypeDescription = (error.params as { type: string }).type
+        .split(',')
+        .join(' or ');
       return `${errorPrefix} has the wrong type. It should be a ${expectedTypeDescription}, but was a ${jsonSchemaType(error.data)}.`;
     }
     case 'enum':
