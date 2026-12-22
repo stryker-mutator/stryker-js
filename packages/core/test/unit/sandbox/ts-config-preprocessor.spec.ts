@@ -93,6 +93,93 @@ describe(TSConfigPreprocessor.name, () => {
     );
   });
 
+  it('should rewrite "extends" relative to a nested "tempDirName"', async () => {
+    // See https://github.com/stryker-mutator/stryker-js/issues/6235
+    testInjector.options.tempDirName = '.stryker-tmp/nested/run';
+    fsTestDouble.files[tsconfigFileName] = serializeTSConfig({
+      extends: '../tsconfig.base.json',
+    });
+    const project = new Project(
+      fsTestDouble,
+      fsTestDouble.toFileDescriptions(),
+    );
+
+    await sut.preprocess(project);
+
+    expect(await project.files.get(tsconfigFileName)!.readContent()).eq(
+      serializeTSConfig({ extends: '../../../../../tsconfig.base.json' }),
+    );
+  });
+
+  it('should rewrite "extends" relative to a "tempDirName" outside of the project', async () => {
+    testInjector.options.tempDirName = '../.stryker-tmp';
+    const srcTSConfigFileName = path.resolve('src/tsconfig.json');
+    fsTestDouble.files[tsconfigFileName] = serializeTSConfig({
+      extends: '../tsconfig.base.json',
+      references: [{ path: 'src' }],
+    });
+    fsTestDouble.files[srcTSConfigFileName] = serializeTSConfig({
+      extends: '../../tsconfig.base.json',
+    });
+    const project = new Project(
+      fsTestDouble,
+      fsTestDouble.toFileDescriptions(),
+    );
+
+    await sut.preprocess(project);
+
+    expect(await project.files.get(tsconfigFileName)!.readContent()).eq(
+      serializeTSConfig({
+        extends: '../../tsconfig.base.json',
+        references: [{ path: 'src' }],
+      }),
+    );
+    expect(await project.files.get(srcTSConfigFileName)!.readContent()).eq(
+      serializeTSConfig({ extends: '../../../tsconfig.base.json' }),
+    );
+  });
+
+  it('should rewrite "extends" array items located outside of the sandbox', async () => {
+    const localFileName = path.resolve('tsconfig.local.json');
+    fsTestDouble.files[tsconfigFileName] = serializeTSConfig({
+      extends: ['../tsconfig.base.json', './tsconfig.local.json'],
+    });
+    fsTestDouble.files[localFileName] = serializeTSConfig({
+      extends: '../tsconfig.strict.json',
+    });
+    const project = new Project(
+      fsTestDouble,
+      fsTestDouble.toFileDescriptions(),
+    );
+
+    await sut.preprocess(project);
+
+    expect(await project.files.get(tsconfigFileName)!.readContent()).eq(
+      serializeTSConfig({
+        extends: ['../../../tsconfig.base.json', './tsconfig.local.json'],
+      }),
+    );
+    expect(await project.files.get(localFileName)!.readContent()).eq(
+      serializeTSConfig({ extends: '../../../tsconfig.strict.json' }),
+    );
+  });
+
+  it('should keep a trailing slash when rewriting a path outside of the sandbox', async () => {
+    fsTestDouble.files[tsconfigFileName] = serializeTSConfig({
+      include: ['../shared/'],
+    });
+    const project = new Project(
+      fsTestDouble,
+      fsTestDouble.toFileDescriptions(),
+    );
+
+    await sut.preprocess(project);
+
+    expect(await project.files.get(tsconfigFileName)!.readContent()).eq(
+      serializeTSConfig({ include: ['../../../shared/'] }),
+    );
+  });
+
   it('should rewrite "references" if it falls outside of sandbox', async () => {
     // Arrange
     fsTestDouble.files[tsconfigFileName] = serializeTSConfig({
