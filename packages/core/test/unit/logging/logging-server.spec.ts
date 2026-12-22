@@ -32,9 +32,14 @@ describe(LoggingServer.name, () => {
   it('should return the port when listen is called', async () => {
     const port = 42;
     serverMock.address.returns({ port } as net.AddressInfo);
-    serverMock.listen.callsArg(0);
+    serverMock.listen.callsArg(2);
     const actual = await sut.listen();
     expect(actual).deep.eq({ port } satisfies LoggingServerAddress);
+    expect(serverMock.listen).calledOnceWithExactly(
+      0,
+      'localhost',
+      sinon.match.func,
+    );
   });
 
   it('should close the server when disposed', async () => {

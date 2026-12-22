@@ -44,7 +44,7 @@ export class LoggingServer implements Disposable {
 
   public listen() {
     return new Promise<LoggingServerAddress>((res) => {
-      this.#server.listen(() => {
+      this.#server.listen(0, 'localhost', () => {
         res({ port: (this.#server.address() as net.AddressInfo).port });
       });
     });
