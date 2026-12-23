@@ -142,13 +142,18 @@ export class CucumberTestRunner implements TestRunner {
     testFilter?: string[],
     testFiles?: string[],
   ): Promise<DryRunResult> {
-    const href = semver.satisfies(cucumberVersion, '>=10')
-      ? strykerFormatterFile.href
+    // Cucumber 13 splits a format string at its first colon (#6359), so pass the array form.
+    // Cucumber 10.0 needs exactly two entries, hence the empty output target.
+    const format: [string, string] | string = semver.satisfies(
+      cucumberVersion,
+      '>=10',
+    )
+      ? [strykerFormatterFile.href, '']
       : fileURLToPath(strykerFormatterFile.href);
     const { runConfiguration, useConfiguration }: ResolvedConfiguration =
       await loadConfiguration({
         provided: {
-          format: [href],
+          format: [format],
           retry: 0,
           parallel: 0,
           failFast: !disableBail,
