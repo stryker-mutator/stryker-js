@@ -43,6 +43,33 @@ describe(LoggingServer.name, () => {
     sinon.assert.called(serverMock.close);
   });
 
+  it('should destroy connections that are still open when disposed', async () => {
+    const client = connectClient();
+    const serverClosed = sinon.stub();
+    // Like a real server, only report closed once the connection is gone
+    serverMock.close.callsFake((callback) => {
+      client.destroy.callsFake(() => {
+        serverClosed();
+        callback?.();
+        return client;
+      });
+      return serverMock;
+    });
+    await sut.dispose();
+    sinon.assert.calledOnce(client.destroy);
+    sinon.assert.calledOnce(serverClosed);
+  });
+
+  it('should not destroy connections that already closed when disposed', async () => {
+    const client = connectClient();
+    const [eventName, closeCallback] = client.on.getCall(2).args;
+    expect(eventName).eq('close');
+    closeCallback();
+    serverMock.close.callsArg(0);
+    await sut.dispose();
+    sinon.assert.notCalled(client.destroy);
+  });
+
   it('should be able to receive a plain log event', () => {
     const client = connectClient();
     const logEvent = LoggingEvent.create('foo', LogLevel.Debug, ['bar']);
