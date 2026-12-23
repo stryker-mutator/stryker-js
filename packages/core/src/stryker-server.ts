@@ -192,7 +192,7 @@ export class StrykerServer {
         return new Promise<number>((res) => {
           this.#server!.listen(
             this.#serverOptions.port,
-            this.#serverOptions.address,
+            this.#serverOptions.address ?? '127.0.0.1',
             () => {
               res((this.#server!.address() as net.AddressInfo).port);
             },
