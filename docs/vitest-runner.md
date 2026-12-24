@@ -64,6 +64,14 @@ Pool used to run tests in. Look at the [Vitest documentation](https://vitest.dev
 
 NOTE: The `vmForks` pool is not supported by Vitest versions below 1.0.0 since this was introduced in Vitest v1.
 
+### `vitest.mutantTimeout` [`number` | `undefined`]
+
+_Since v10.2.0_
+
+Default: `undefined`
+
+The [`testTimeout`](https://vitest.dev/config/testtimeout) and [`hookTimeout`](https://vitest.dev/config/hooktimeout) in milliseconds for each mutant run. The dry run always uses the timeouts of your vitest config, so they can include cold starts. A test or hook that runs longer than this value in a mutant run fails, and the mutant is reported as killed. When not set, mutant runs use the timeouts of your vitest config.
+
 ## Non overridable options
 
 The following options will be set by Stryker and cannot be overridden:
