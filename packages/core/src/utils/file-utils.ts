@@ -102,12 +102,27 @@ export const fileUtils = {
         path.join(basePath, dir),
         { withFileTypes: true },
       );
-      const dirs = filesWithType
-        .filter((file) => file.isDirectory())
-        .map((childDir) => path.join(parentDir, childDir.name));
-      dirBfsQueue.push(...dirs);
+      for (const file of filesWithType) {
+        const childPath = path.join(parentDir, file.name);
+        if (
+          file.isDirectory() ||
+          (file.name === 'node_modules' &&
+            file.isSymbolicLink() &&
+            (await isDirectoryTarget(path.join(basePath, childPath))))
+        ) {
+          dirBfsQueue.push(childPath);
+        }
+      }
     }
 
     return nodeModulesList;
   },
 };
+
+async function isDirectoryTarget(filePath: string): Promise<boolean> {
+  try {
+    return (await fs.promises.stat(filePath)).isDirectory();
+  } catch {
+    return false;
+  }
+}
