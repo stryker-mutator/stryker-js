@@ -24,6 +24,7 @@ import { OpenEndLocation } from 'mutation-testing-report-schema';
 import { defaultOptions, FileMatcher } from '../config/index.js';
 import { coreTokens } from '../di/index.js';
 
+import { restrictToPatch } from './restrict-to-patch.js';
 import { Project } from './project.js';
 import { FileSystem } from './file-system.js';
 import {
@@ -47,6 +48,7 @@ export class ProjectReader {
   private readonly ignoreRules: readonly string[];
   private readonly incremental: boolean;
   private readonly force: boolean;
+  private readonly mutateFromDiff: string | undefined;
   private readonly incrementalFile: string;
 
   public static inject = tokens(
@@ -59,6 +61,7 @@ export class ProjectReader {
     private readonly log: Logger,
     {
       mutate,
+      mutateFromDiff,
       tempDirName,
       ignorePatterns,
       incremental,
@@ -70,6 +73,7 @@ export class ProjectReader {
     }: StrykerOptions,
   ) {
     this.mutatePatterns = mutate;
+    this.mutateFromDiff = mutateFromDiff;
     this.testFilePatterns = testFiles ?? [];
     this.ignoreRules = [
       ...ALWAYS_IGNORE,
@@ -92,6 +96,12 @@ export class ProjectReader {
       inputFileNames,
       targetMutatePatterns,
     );
+    if (this.mutateFromDiff !== undefined) {
+      restrictToPatch(
+        fileDescriptions,
+        await this.fs.readFile(this.mutateFromDiff, 'utf-8'),
+      );
+    }
     const testFiles = this.resolveTestFiles(inputFileNames);
     const project = new Project(
       this.fs,

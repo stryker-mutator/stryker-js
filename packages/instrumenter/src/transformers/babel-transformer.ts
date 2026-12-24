@@ -1,5 +1,6 @@
 import { File, type NodePath, type types } from '@babel/core';
 import traverse from '@babel/traverse';
+import { touchesChangedLine } from '@stryker-mutator/api/core';
 
 import {
   isImportDeclaration,
@@ -209,8 +210,10 @@ export const transformBabel: AstTransformer<ScriptFormat> = (
     return (
       mutateDescription === true ||
       (Array.isArray(mutateDescription) &&
-        mutateDescription.some((range) =>
-          locationIncluded(range, path.node.loc!),
+        mutateDescription.some(
+          (range) =>
+            locationIncluded(range, path.node.loc!) &&
+            touchesChangedLine(range, path.node.loc!),
         ))
     );
   }

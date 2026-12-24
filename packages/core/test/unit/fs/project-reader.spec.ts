@@ -24,6 +24,52 @@ describe(ProjectReader.name, () => {
   });
 
   describe('file resolving', () => {
+    it('restricts mutation candidates to added lines without overriding exclusions or explicit ranges', async () => {
+      stubFileSystem({
+        'example.js': 'foo();\nbar();',
+        'excluded.js': 'test();',
+        'unchanged.js': 'baz();',
+        'changes.patch': [
+          'diff --git a/old.js b/example.js',
+          '--- a/old.js',
+          '+++ b/example.js',
+          '@@ -1,2 +1,2 @@',
+          ' foo();',
+          '-old();',
+          '+bar();',
+          'diff --git a/excluded.js b/excluded.js',
+          '--- /dev/null',
+          '+++ b/excluded.js',
+          '@@ -0,0 +1 @@',
+          '+test();',
+        ].join('\r\n'),
+      });
+      testInjector.options.mutate = ['example.js:1-2', 'unchanged.js'];
+      testInjector.options.mutateFromDiff = 'changes.patch';
+      const project = await createSut().read(undefined);
+      expect([...project.filesToMutate.keys()]).deep.eq([
+        path.resolve('example.js'),
+      ]);
+      expect(
+        project.filesToMutate.get(path.resolve('example.js'))!.mutate,
+      ).deep.eq([
+        {
+          start: { line: 0, column: 0 },
+          end: { line: 1, column: Number.MAX_SAFE_INTEGER },
+          changedLines: [1],
+        },
+      ]);
+      expect(project.files.has(path.resolve('unchanged.js'))).eq(true);
+    });
+
+    it('rejects input other than a Git patch', async () => {
+      stubFileSystem({ 'changes.patch': 'invalid' });
+      testInjector.options.mutateFromDiff = 'changes.patch';
+      await expect(createSut().read(undefined)).rejectedWith(
+        'Expected a Git patch',
+      );
+    });
+
     it('should log a warning if no files were resolved', async () => {
       stubFileSystem({}); // empty dir
       const sut = createSut();

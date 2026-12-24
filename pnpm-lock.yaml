@@ -1025,6 +1025,9 @@ importers:
       '@inquirer/prompts':
         specifier: ^8.0.0
         version: 8.6.0(@types/node@24.13.3)
+      '@mattbusel/throng-review':
+        specifier: git+https://github.com/Mattbusel/throng.git#fd6da3d9f99a845a6fd16a3b29255f2c13b6d314
+        version: https://codeload.github.com/Mattbusel/throng/tar.gz/fd6da3d9f99a845a6fd16a3b29255f2c13b6d314
       '@stryker-mutator/api':
         specifier: workspace:*
         version: link:../api
@@ -4974,6 +4977,12 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  '@mattbusel/throng-review@https://codeload.github.com/Mattbusel/throng/tar.gz/fd6da3d9f99a845a6fd16a3b29255f2c13b6d314':
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/Mattbusel/throng/tar.gz/fd6da3d9f99a845a6fd16a3b29255f2c13b6d314}
+    version: 0.2.0
+    engines: {node: '>=20'}
+    hasBin: true
+
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     resolution: {integrity: sha512-oTXEIha4SsuXdTA4Iyskj0kpdx2yVXdhd75c2v3xGrHFfVMsbhTPZU/nMPL4sWKo4pBHm3aucLaqGlF696dTyQ==}
     engines: {node: ^22.20 || ^24.12 || >=25}
@@ -5671,6 +5680,8 @@ packages:
     resolution: {directory: packages/core, type: directory}
     engines: {node: '>=22.0.0'}
     hasBin: true
+    bundledDependencies:
+      - '@mattbusel/throng-review'
 
   '@stryker-mutator/cucumber-runner@file:packages/cucumber-runner':
     resolution: {directory: packages/cucumber-runner, type: directory}
@@ -22837,6 +22848,8 @@ snapshots:
     transitivePeerDependencies:
       - encoding
       - supports-color
+
+  '@mattbusel/throng-review@https://codeload.github.com/Mattbusel/throng/tar.gz/fd6da3d9f99a845a6fd16a3b29255f2c13b6d314': {}
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     optional: true
