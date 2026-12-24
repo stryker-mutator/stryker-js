@@ -168,7 +168,7 @@ export default {
       Object {
         "format": "js",
         "offset": Object {
-          "column": 210,
+          "column": 8,
           "line": 11,
         },
         "originFileName": "App.vue",
@@ -6601,7 +6601,7 @@ Object {
       Object {
         "format": "js",
         "offset": Object {
-          "column": 207,
+          "column": 12,
           "line": 8,
         },
         "originFileName": "index-module.html",
@@ -6744,7 +6744,7 @@ Object {
       Object {
         "format": "js",
         "offset": Object {
-          "column": 277,
+          "column": 26,
           "line": 12,
         },
         "originFileName": "index-module.html",
@@ -7431,7 +7431,7 @@ Object {
       Object {
         "format": "js",
         "offset": Object {
-          "column": 207,
+          "column": 12,
           "line": 8,
         },
         "originFileName": "index.html",
@@ -7574,7 +7574,7 @@ Object {
       Object {
         "format": "ts",
         "offset": Object {
-          "column": 286,
+          "column": 35,
           "line": 12,
         },
         "originFileName": "index.html",

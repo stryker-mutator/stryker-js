@@ -94,7 +94,7 @@ async function ngHtmlParser(
       return {
         ...ast,
         offset: {
-          column: offset.offset,
+          column: offset.col,
           line: offset.line,
         },
       };
