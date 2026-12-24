@@ -12,7 +12,7 @@ import {
   MutantRunStatus,
   TestRunnerCapabilities,
 } from '@stryker-mutator/api/test-runner';
-import { Vitest } from 'vitest/node';
+import { TestProject, Vitest } from 'vitest/node';
 
 import { VitestTestRunner } from '../../src/vitest-test-runner.js';
 import { VitestRunnerOptionsWithStrykerOptions } from '../../src/vitest-runner-options-with-stryker-options.js';
@@ -21,10 +21,12 @@ import {
   createSuite,
   createVitestFile,
   createVitestMock,
+  createVitestProject,
   createVitestRunnerOptions,
   createVitestTest,
 } from '../util/factories.js';
 import { VITEST_ERROR_CODES } from '../../src/vitest-helpers.js';
+import { ReusablePool } from '../../src/reusable-pool.js';
 
 describe(VitestTestRunner.name, () => {
   let sut: VitestTestRunner;
@@ -217,6 +219,171 @@ describe(VitestTestRunner.name, () => {
       await sut.init();
 
       expect(process.env.VITEST).to.equal('1');
+    });
+  });
+
+  describe('with `vitest.reuseWorkers`', () => {
+    let project: sinon.SinonStubbedInstance<TestProject>;
+
+    beforeEach(() => {
+      options.vitest.reuseWorkers = true;
+      project = createVitestProject();
+      vitestStub.projects = [project];
+    });
+
+    it('should not replace the pool when `reuseWorkers` is disabled', async () => {
+      options.vitest.reuseWorkers = false;
+
+      await sut.init();
+
+      expect(project.config.pool).eq('threads');
+      expect(project.config.poolRunner).undefined;
+      sinon.assert.notCalled(testInjector.logger.warn);
+    });
+
+    (
+      [
+        ['threads', 'stryker-threads'],
+        ['forks', 'stryker-forks'],
+      ] as const
+    ).forEach(([pool, reusablePool]) => {
+      it(`should replace the \`${pool}\` pool with a reusable pool`, async () => {
+        project.config.pool = pool;
+
+        await sut.init();
+
+        expect(project.config.pool).eq(reusablePool);
+        expect(project.config.poolRunner).instanceOf(ReusablePool);
+        expect(project.config.poolRunner?.name).eq(reusablePool);
+        sinon.assert.notCalled(testInjector.logger.warn);
+      });
+    });
+
+    it('should use a separate reusable pool for each project', async () => {
+      const otherProject = createVitestProject();
+      vitestStub.projects = [project, otherProject];
+
+      await sut.init();
+
+      expect(project.config.poolRunner).instanceOf(ReusablePool);
+      expect(otherProject.config.poolRunner).instanceOf(ReusablePool);
+      expect(project.config.poolRunner).not.eq(otherProject.config.poolRunner);
+    });
+
+    ['4.0.16', '5.0.0-beta.1'].forEach((version) => {
+      it(`should reuse workers with vitest ${version}`, async () => {
+        sinon.replace(vitestWrapper, 'version', version);
+
+        await sut.init();
+
+        expect(project.config.pool).eq('stryker-threads');
+      });
+    });
+
+    it('should log a warning and not reuse workers with vitest <4.0.16', async () => {
+      sinon.replace(vitestWrapper, 'version', '4.0.15');
+
+      await sut.init();
+
+      expect(project.config.pool).eq('threads');
+      expect(project.config.poolRunner).undefined;
+      sinon.assert.calledOnceWithExactly(
+        testInjector.logger.warn,
+        'Vitest pool workers will not be reused: `vitest.reuseWorkers` requires Vitest 4.0.16 or higher, found 4.0.15.',
+      );
+    });
+
+    (
+      [
+        [{ isolate: true }, 'it requires `isolate: false`'],
+        [
+          { pool: 'vmThreads' },
+          'it requires the `threads` or `forks` pool, found `vmThreads`',
+        ],
+        [
+          { browser: { enabled: true } as TestProject['config']['browser'] },
+          'browser mode is enabled',
+        ],
+        [
+          {
+            experimental: { viteModuleRunner: false },
+          } as Partial<TestProject['config']>,
+          'it requires the Vite module runner (`experimental.viteModuleRunner: false` loads modules with native `import()`, which `vi.resetModules()` cannot evaluate again)',
+        ],
+      ] as const
+    ).forEach(([config, reason]) => {
+      it(`should log a warning and not reuse workers when ${reason}`, async () => {
+        Object.assign(project.config, config);
+        const otherProject = createVitestProject();
+        vitestStub.projects = [project, otherProject];
+
+        await sut.init();
+
+        expect(project.config.poolRunner).undefined;
+        expect(otherProject.config.poolRunner).instanceOf(ReusablePool);
+        sinon.assert.calledOnceWithExactly(
+          testInjector.logger.warn,
+          `Vitest pool workers of project "project" will not be reused: ${reason}.`,
+        );
+      });
+    });
+
+    it('should provide a new run id to projects that reuse workers for each run', async () => {
+      const isolatedProject = createVitestProject({ isolate: true });
+      vitestStub.projects = [project, isolatedProject];
+      await sut.init();
+
+      await sut.dryRun(factory.dryRunOptions());
+      await sut.mutantRun(factory.mutantRunOptions());
+
+      expect(project.provide.args).deep.eq([
+        ['runId', 1],
+        ['runId', 2],
+      ]);
+      sinon.assert.notCalled(isolatedProject.provide);
+    });
+
+    it('should wait for pending stops of the reusable pools before it starts a run', async () => {
+      let resolveStops!: (settled: boolean) => void;
+      const waitStub = sinon
+        .stub(ReusablePool.prototype, 'waitForPendingStops')
+        .returns(new Promise((resolve) => (resolveStops = resolve)));
+      await sut.init();
+
+      const run = sut.mutantRun(factory.mutantRunOptions());
+      await new Promise((resolve) => setImmediate(resolve));
+      sinon.assert.calledOnce(waitStub);
+      sinon.assert.notCalled(vitestStub.start);
+      resolveStops(true);
+      await run;
+
+      sinon.assert.calledOnce(vitestStub.start);
+    });
+
+    it('should log at debug level when pending stops did not settle in time', async () => {
+      sinon.stub(ReusablePool.prototype, 'waitForPendingStops').resolves(false);
+      await sut.init();
+
+      await sut.mutantRun(factory.mutantRunOptions());
+
+      sinon.assert.calledWithExactly(
+        testInjector.logger.debug,
+        'Vitest pool workers of project "project" did not stop in time; they will not be reused.',
+      );
+      sinon.assert.calledOnce(vitestStub.start);
+    });
+
+    it('should dispose the reusable pools after closing vitest', async () => {
+      const disposeStub = sinon.stub(ReusablePool.prototype, 'dispose');
+      const closeStub = sinon.stub<[], Promise<void>>().resolves();
+      vitestStub.close = closeStub;
+      vitestStub.onClose = sinon.stub();
+      await sut.init();
+
+      await sut.dispose();
+
+      sinon.assert.calledOnce(disposeStub);
+      sinon.assert.callOrder(closeStub, disposeStub);
     });
   });
 
