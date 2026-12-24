@@ -28,19 +28,48 @@ describe('fs', () => {
       });
     });
 
+    describe(ScriptFile.prototype.watch.name, () => {
+      it('should notify all watchers and close them independently', () => {
+        const sut = new ScriptFile('foo()', 'foo.js');
+        const first = sinon.stub();
+        const second = sinon.stub();
+        const firstRegistration = sut.watch(first);
+        const secondRegistration = sut.watch(second);
+
+        sut.write('bar()');
+        expect(first).calledOnceWith('foo.js', ts.FileWatcherEventKind.Changed);
+        expect(second).calledOnceWith(
+          'foo.js',
+          ts.FileWatcherEventKind.Changed,
+        );
+
+        firstRegistration.close();
+        sut.write('baz()');
+        expect(first).calledOnce;
+        expect(second).calledTwice;
+
+        secondRegistration.close();
+        sut.write('qux()');
+        expect(second).calledTwice;
+      });
+    });
+
     describe(ScriptFile.prototype.mutate.name, () => {
       let sut: ScriptFile;
+      let watcher: sinon.SinonStub;
+      let registration: ts.FileWatcher;
       beforeEach(() => {
         sut = new ScriptFile(
           'add(a, b) { return a + b };',
           'add.js',
           new Date(2010, 1, 1),
         );
-        sut.watcher = sinon.stub();
+        watcher = sinon.stub();
+        registration = sut.watch(watcher);
       });
 
       it('should throw when no watcher is registered', () => {
-        sut.watcher = undefined;
+        registration.close();
         expect(() =>
           sut.mutate({
             location: {
@@ -91,15 +120,14 @@ describe('fs', () => {
           },
           replacement: '',
         });
-        expect(sut.watcher).calledWith(
-          'add.js',
-          ts.FileWatcherEventKind.Changed,
-        );
+        expect(watcher).calledWith('add.js', ts.FileWatcherEventKind.Changed);
       });
     });
 
     describe(ScriptFile.prototype.resetMutant.name, () => {
       let sut: ScriptFile;
+      let watcher: sinon.SinonStub;
+      let registration: ts.FileWatcher;
 
       beforeEach(() => {
         sut = new ScriptFile(
@@ -107,7 +135,8 @@ describe('fs', () => {
           'add.js',
           new Date(2010, 1, 1),
         );
-        sut.watcher = sinon.stub();
+        watcher = sinon.stub();
+        registration = sut.watch(watcher);
       });
 
       it('should reset the content after a mutation', () => {
@@ -123,7 +152,7 @@ describe('fs', () => {
       });
 
       it('should throw when no watcher is registered', () => {
-        sut.watcher = undefined;
+        registration.close();
         expect(() => sut.resetMutant()).throws(
           'ried to check file "add.js" (which is part of your typescript project), but no watcher is registered for it. Changes would go unnoticed. This probably means that you need to expand the files that are included in your project',
         );
@@ -150,10 +179,7 @@ describe('fs', () => {
 
       it('should notify the file system watcher', () => {
         sut.resetMutant();
-        expect(sut.watcher).calledWith(
-          'add.js',
-          ts.FileWatcherEventKind.Changed,
-        );
+        expect(watcher).calledWith('add.js', ts.FileWatcherEventKind.Changed);
       });
 
       it('should update the modified date', () => {
@@ -171,6 +197,7 @@ describe('fs', () => {
 
     describe(ScriptFile.prototype.write.name, () => {
       let sut: ScriptFile;
+      let watcher: sinon.SinonStub;
 
       beforeEach(() => {
         sut = new ScriptFile(
@@ -186,12 +213,10 @@ describe('fs', () => {
       });
 
       it('should inform the fs watcher', () => {
-        sut.watcher = sinon.stub();
+        watcher = sinon.stub();
+        sut.watch(watcher);
         sut.write('overridden');
-        expect(sut.watcher).calledWith(
-          'add.js',
-          ts.FileWatcherEventKind.Changed,
-        );
+        expect(watcher).calledWith('add.js', ts.FileWatcherEventKind.Changed);
       });
 
       it('should update the modified date', () => {
