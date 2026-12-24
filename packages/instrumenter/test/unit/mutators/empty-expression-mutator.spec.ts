@@ -65,6 +65,40 @@ describe(emptyExpressionMutator.name, () => {
         isExpressionContext: false,
       });
     });
+
+    it('should mutate an awaited call expression statement to an empty statement', () => {
+      expectJSMutation(
+        emptyExpressionMutator,
+        'async function f(){await foo();}',
+        { isExpressionContext: false },
+        'async function f(){;}',
+      );
+    });
+
+    it('should mutate an awaited method call statement to an empty statement', () => {
+      expectJSMutation(
+        emptyExpressionMutator,
+        'async function f(){await this.repository.save(entity);}',
+        { isExpressionContext: false },
+        'async function f(){;}',
+      );
+    });
+
+    it('should not mutate an awaited expression that is not a call', () => {
+      expectJSMutation(
+        emptyExpressionMutator,
+        'async function f(){await promise;}',
+        { isExpressionContext: false },
+      );
+    });
+
+    it('should not mutate an awaited call whose result is used', () => {
+      expectJSMutation(
+        emptyExpressionMutator,
+        'async function f(){const result = await foo(); return await bar();}',
+        { isExpressionContext: false },
+      );
+    });
   });
 
   describe('inside svelte template context', () => {
