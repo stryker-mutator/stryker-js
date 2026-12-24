@@ -176,15 +176,18 @@ export class ChildProcessProxyWorker {
    * See issue 350: https://github.com/stryker-mutator/stryker-js/issues/350
    */
   private handlePromiseRejections() {
-    const unhandledRejections: Array<Promise<unknown>> = [];
+    // Correlate the two events without keeping rejected promises and their reasons alive.
+    const rejectionIds = new WeakMap<Promise<unknown>, number>();
+    let nextRejectionId = 1;
     process.on('unhandledRejection', (reason, promise) => {
-      const unhandledPromiseId = unhandledRejections.push(promise);
+      const unhandledPromiseId = nextRejectionId++;
+      rejectionIds.set(promise, unhandledPromiseId);
       this.log?.debug(
         `UnhandledPromiseRejectionWarning: Unhandled promise rejection (rejection id: ${unhandledPromiseId}): ${errorToString(reason)}`,
       );
     });
     process.on('rejectionHandled', (promise) => {
-      const unhandledPromiseId = unhandledRejections.indexOf(promise) + 1;
+      const unhandledPromiseId = rejectionIds.get(promise) ?? 0;
       this.log?.debug(
         `PromiseRejectionHandledWarning: Promise rejection was handled asynchronously (rejection id: ${unhandledPromiseId})`,
       );
