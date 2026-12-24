@@ -12,7 +12,7 @@ import { FilePreprocessor } from './file-preprocessor.js';
 
 export interface TSConfig {
   references?: Array<{ path: string }>;
-  extends?: string;
+  extends?: string | string[];
   files?: string[];
   exclude?: string[];
   include?: string[];
@@ -125,16 +125,39 @@ export class TSConfigPreprocessor implements FilePreprocessor {
   ): Promise<void> {
     const extend = config.extends;
     if (typeof extend === 'string') {
-      const rewritten = this.tryRewriteReference(extend, tsconfigFileName);
-      if (rewritten) {
-        config.extends = rewritten;
-      } else {
-        await this.rewriteTSConfigFile(
-          project,
-          path.resolve(path.dirname(tsconfigFileName), extend),
+      config.extends = await this.rewriteExtend(
+        project,
+        extend,
+        tsconfigFileName,
+      );
+    } else if (Array.isArray(extend)) {
+      // Since TypeScript 5.0, "extends" can also be an array
+      const rewritten: string[] = [];
+      for (const entry of extend) {
+        rewritten.push(
+          typeof entry === 'string'
+            ? await this.rewriteExtend(project, entry, tsconfigFileName)
+            : entry,
         );
       }
+      config.extends = rewritten;
     }
+  }
+
+  private async rewriteExtend(
+    project: Project,
+    extend: string,
+    tsconfigFileName: string,
+  ): Promise<string> {
+    const rewritten = this.tryRewriteReference(extend, tsconfigFileName);
+    if (rewritten) {
+      return rewritten;
+    }
+    await this.rewriteTSConfigFile(
+      project,
+      path.resolve(path.dirname(tsconfigFileName), extend),
+    );
+    return extend;
   }
 
   private rewriteFileArrayProperty(
@@ -187,12 +210,18 @@ export class TSConfigPreprocessor implements FilePreprocessor {
     const fileName = path.resolve(dirName, reference);
     const relativeToSandbox = path.relative(process.cwd(), fileName);
     if (relativeToSandbox.startsWith('..')) {
-      return this.join('..', '..', reference);
+      // The sandbox is a direct child of the temp dir, and each file keeps its location relative to the project in it.
+      // The name of the sandbox directory is random, but only its depth matters here.
+      const sandboxDirName = path.join(
+        path.resolve(this.options.tempDirName),
+        'sandbox',
+        path.relative(process.cwd(), dirName),
+      );
+      const rewritten = path
+        .relative(sandboxDirName, fileName)
+        .replace(/\\/g, '/');
+      return /[\\/]$/.test(reference) ? `${rewritten}/` : rewritten;
     }
     return false;
-  }
-
-  private join(...pathSegments: string[]) {
-    return pathSegments.map((segment) => segment.replace(/\\/g, '/')).join('/');
   }
 }
