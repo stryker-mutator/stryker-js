@@ -37,6 +37,7 @@ import {
 
 import {
   vitestWrapper,
+  TestProject,
   TestSequencer,
   TestSpecification,
   Vitest,
@@ -247,15 +248,19 @@ export class VitestTestRunner implements TestRunner {
   /**
    * Run the test files of a mutant run in the order of the test filter.
    * Test files that aren't in there keep the order of the configured sequencer.
+   * So do the test files of a project with more than one worker: vitest can lose the results
+   * when several of them fail at the same time, and this order makes that more likely.
    */
   #sequenceByTestFilter() {
     const { sequence } = this.ctx!.config;
     const ConfiguredSequencer = sequence.sequencer;
     // vitest < 2.1 doesn't provide a moduleId
-    const rankOf = ({ moduleId = '' }: TestSpecification) => {
-      const rank = this.filteredTestFiles.indexOf(
-        normalizeFileName(path.relative(process.cwd(), moduleId)),
-      );
+    const rankOf = ({ moduleId = '', project }: TestSpecification) => {
+      const rank = hasMultipleWorkers(project, this.ctx!.config.maxWorkers)
+        ? -1
+        : this.filteredTestFiles.indexOf(
+            normalizeFileName(path.relative(process.cwd(), moduleId)),
+          );
       return rank === -1 ? this.filteredTestFiles.length : rank;
     };
     sequence.sequencer = class implements TestSequencer {
@@ -474,6 +479,21 @@ export class VitestTestRunner implements TestRunner {
     });
     await this.ctx?.close();
   }
+}
+
+function hasMultipleWorkers(
+  project: TestProject | undefined,
+  rootMaxWorkers: number | undefined,
+): boolean {
+  if (!project) {
+    return false;
+  }
+  const { browser, maxWorkers } = project.config;
+  // vitest 4 doesn't use the root `maxWorkers` for a browser project
+  if (browser.enabled && !maxWorkers) {
+    return true;
+  }
+  return (maxWorkers || rootMaxWorkers || 1) > 1;
 }
 
 export const vitestTestRunnerFactory = createVitestTestRunnerFactory();

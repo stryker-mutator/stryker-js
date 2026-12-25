@@ -312,6 +312,50 @@ describe(VitestTestRunner.name, () => {
       expect(await sequencer.sort([a, b, c])).deep.eq([c, b, a]);
     });
 
+    describe('with projects', () => {
+      const actSort = async (config: {
+        maxWorkers?: number;
+        browser?: { enabled: boolean };
+      }) => {
+        const files = createSpecifications('a.spec.js', 'b.spec.js').map(
+          (specification) =>
+            ({
+              ...specification,
+              project: { config: { browser: { enabled: false }, ...config } },
+            }) as TestSpecification,
+        );
+        await sut.mutantRun(
+          factory.mutantRunOptions({
+            testFilter: ['a.spec.js#1', 'b.spec.js#1'],
+          }),
+        );
+        const sorted = await sequencer.sort(files);
+        return sorted.map((file) => files.indexOf(file));
+      };
+
+      it('should follow the test filter in a project with one worker', async () => {
+        expect(await actSort({ maxWorkers: 1 })).deep.eq([0, 1]);
+      });
+
+      it('should use the order of the configured sequencer in a project with more than one worker', async () => {
+        expect(await actSort({ maxWorkers: 2 })).deep.eq([1, 0]);
+      });
+
+      it('should use the number of workers of the root config when the project has none', async () => {
+        expect(await actSort({})).deep.eq([0, 1]);
+
+        vitestStub.config.maxWorkers = 2;
+        expect(await actSort({})).deep.eq([1, 0]);
+      });
+
+      it('should use the order of the configured sequencer in a browser project without a number of workers', async () => {
+        expect(await actSort({ browser: { enabled: true } })).deep.eq([1, 0]);
+        expect(
+          await actSort({ browser: { enabled: true }, maxWorkers: 1 }),
+        ).deep.eq([0, 1]);
+      });
+    });
+
     it('should use the order of the configured sequencer when vitest does not provide a module id', async () => {
       const files = [{}, {}] as TestSpecification[];
       await sut.mutantRun(
