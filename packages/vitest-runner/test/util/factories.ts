@@ -3,12 +3,21 @@ import type {
   RunnerTestCase,
   RunnerTestFile,
   RunnerTestSuite,
+  TestSequencerConstructor,
+  TestSpecification,
   Vitest,
 } from 'vitest/node';
 import { VitestRunnerOptions } from '../../src-generated/vitest-runner-options.js';
 
 type ResolvedConfig = Vitest['config'];
 type ResolvedBrowserOptions = ResolvedConfig['browser'];
+
+const TestSequencerMock: TestSequencerConstructor = class {
+  public shard = (files: TestSpecification[]) =>
+    Promise.resolve(files.slice(1));
+  public sort = (files: TestSpecification[]) =>
+    Promise.resolve(files.toReversed());
+};
 
 export function createVitestMock(): sinon.SinonStubbedInstance<Vitest> {
   return {
@@ -17,6 +26,9 @@ export function createVitestMock(): sinon.SinonStubbedInstance<Vitest> {
         enabled: false,
         headless: false,
       } as ResolvedBrowserOptions,
+      sequence: {
+        sequencer: TestSequencerMock,
+      } as ResolvedConfig['sequence'],
     } as ResolvedConfig,
     state: {
       filesMap: new Map(),

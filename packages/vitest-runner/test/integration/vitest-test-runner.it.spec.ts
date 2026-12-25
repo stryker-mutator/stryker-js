@@ -289,6 +289,36 @@ describe('VitestRunner integration', () => {
         expect(runResult.killedBy).deep.eq([test1]);
       });
 
+      it('should run the test files in the order of the test filter', async () => {
+        // Arrange
+        const otherTest =
+          'tests/other.spec.ts#add should be able to add two numbers';
+        await fs.copyFile(
+          path.resolve(sandbox.tmpDir, 'tests', 'add.spec.ts'),
+          path.resolve(sandbox.tmpDir, 'tests', 'other.spec.ts'),
+        );
+        await sut.init();
+        const act = (testFilter: string[]) =>
+          sut.mutantRun(
+            factory.mutantRunOptions({
+              activeMutant: factory.mutant({ id: '2' }),
+              sandboxFileName,
+              mutantActivation: 'runtime',
+              testFilter, // tests both kill the mutant
+            }),
+          );
+
+        // Act
+        const firstResult = await act([test1, otherTest]);
+        const secondResult = await act([otherTest, test1]);
+
+        // Assert
+        assertions.expectKilled(firstResult);
+        assertions.expectKilled(secondResult);
+        expect(firstResult.killedBy).deep.eq([test1]);
+        expect(secondResult.killedBy).deep.eq([otherTest]);
+      });
+
       it('should report all killing tests if disableBail is enabled', async () => {
         options.disableBail = true;
         await sut.init();

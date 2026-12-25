@@ -85,6 +85,8 @@ As you can see, the vitest runner:
   This is done because StrykerJS uses it's own [parallel workers](./parallel-workers.md).
 - Will **bail** on the first test failure (unless you set `disableBail` to `true`).  
   This is done to boost performance.
+- Will run the test files that are most likely to kill the mutant **first**  
+  This is done to boost performance. It takes precedence over your [`sequence.sequencer`](https://vitest.dev/config/sequence.html#sequence-sequencer), but not in the initial test run or for [static mutants](../mutation-testing-elements/static-mutants.md). Requires Vitest 2.1 or higher.
 - Will **disable code coverage reporting**  
   This is done because StrykerJS uses it's own [coverage analysis](./configuration.md#coverageanalysis-string), which _is_ supported.
 - Will **report the location of each test**  

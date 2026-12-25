@@ -1,6 +1,7 @@
 import sinon from 'sinon';
 import { expect } from 'chai';
 import fs from 'fs';
+import path from 'path';
 import {
   assertions,
   factory,
@@ -12,7 +13,8 @@ import {
   MutantRunStatus,
   TestRunnerCapabilities,
 } from '@stryker-mutator/api/test-runner';
-import { Vitest } from 'vitest/node';
+import { TestSequencer, TestSpecification, Vitest } from 'vitest/node';
+import { normalizeFileName } from '@stryker-mutator/util';
 
 import { VitestTestRunner } from '../../src/vitest-test-runner.js';
 import { VitestRunnerOptionsWithStrykerOptions } from '../../src/vitest-runner-options-with-stryker-options.js';
@@ -245,6 +247,86 @@ describe(VitestTestRunner.name, () => {
         'mode',
         'mutant',
       );
+    });
+  });
+
+  describe('test file order', () => {
+    let sequencer: TestSequencer;
+    const createSpecifications = (...fileNames: string[]) =>
+      fileNames.map(
+        (fileName) =>
+          ({
+            moduleId: normalizeFileName(path.resolve(fileName)),
+          }) as TestSpecification,
+      );
+
+    beforeEach(async () => {
+      await sut.init();
+      sequencer = new vitestStub.config.sequence.sequencer(vitestStub);
+    });
+
+    it('should follow the test filter in a mutant run', async () => {
+      const [a, b, c] = createSpecifications(
+        'a.spec.js',
+        'b.spec.js',
+        'c.spec.js',
+      );
+      await sut.mutantRun(
+        factory.mutantRunOptions({
+          testFilter: [
+            'c.spec.js#1',
+            'a.spec.js#2',
+            'c.spec.js#3',
+            'b.spec.js#4',
+          ],
+        }),
+      );
+
+      expect(await sequencer.sort([a, b, c])).deep.eq([c, a, b]);
+    });
+
+    it('should run files that are not in the test filter last', async () => {
+      const [a, b, c] = createSpecifications(
+        'nested/b.spec.js',
+        'b.spec.js',
+        'c.spec.js',
+      );
+      await sut.mutantRun(
+        factory.mutantRunOptions({ testFilter: ['b.spec.js#1'] }),
+      );
+
+      expect(await sequencer.sort([a, b, c])).deep.eq([b, c, a]);
+    });
+
+    it('should use the order of the configured sequencer when there is no test filter', async () => {
+      const [a, b, c] = createSpecifications(
+        'a.spec.js',
+        'b.spec.js',
+        'c.spec.js',
+      );
+      await sut.mutantRun(
+        factory.mutantRunOptions({ testFilter: ['b.spec.js#1'] }),
+      );
+      await sut.dryRun(factory.dryRunOptions());
+
+      expect(await sequencer.sort([a, b, c])).deep.eq([c, b, a]);
+    });
+
+    it('should use the order of the configured sequencer when vitest does not provide a module id', async () => {
+      const files = [{}, {}] as TestSpecification[];
+      await sut.mutantRun(
+        factory.mutantRunOptions({ testFilter: ['b.spec.js#1'] }),
+      );
+
+      const [first, second] = await sequencer.sort(files);
+      expect(first).eq(files[1]);
+      expect(second).eq(files[0]);
+    });
+
+    it('should shard with the configured sequencer', async () => {
+      const [a, b] = createSpecifications('a.spec.js', 'b.spec.js');
+
+      expect(await sequencer.shard([a, b])).deep.eq([b]);
     });
   });
 

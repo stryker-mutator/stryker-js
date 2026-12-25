@@ -35,7 +35,12 @@ import {
   testFilesProvided,
 } from '@stryker-mutator/util';
 
-import { vitestWrapper, Vitest } from './vitest-wrapper.js';
+import {
+  vitestWrapper,
+  TestSequencer,
+  TestSpecification,
+  Vitest,
+} from './vitest-wrapper.js';
 import {
   VITEST_MODERN_TEST_NAME_SEPARATOR,
   VITEST_LEGACY_TEST_NAME_SEPARATOR,
@@ -78,6 +83,7 @@ export class VitestTestRunner implements TestRunner {
     'globalNamespace',
   ] as const;
   private ctx?: Vitest;
+  private filteredTestFiles: string[] = [];
   private readonly options: VitestRunnerOptionsWithStrykerOptions;
   private localSetupFile = path.resolve(
     `./stryker-setup-${process.env.STRYKER_MUTATOR_WORKER ?? 0}.js`,
@@ -230,11 +236,44 @@ export class VitestTestRunner implements TestRunner {
       ];
       project.config.browser.screenshotFailures = false;
     });
+    this.#sequenceByTestFilter();
     if (this.log.isDebugEnabled()) {
       this.log.debug(
         `vitest final config: ${JSON.stringify(this.ctx.config, null, 2)}`,
       );
     }
+  }
+
+  /**
+   * Run the test files of a mutant run in the order of the test filter.
+   * Test files that aren't in there keep the order of the configured sequencer.
+   */
+  #sequenceByTestFilter() {
+    const { sequence } = this.ctx!.config;
+    const ConfiguredSequencer = sequence.sequencer;
+    // vitest < 2.1 doesn't provide a moduleId
+    const rankOf = ({ moduleId = '' }: TestSpecification) => {
+      const rank = this.filteredTestFiles.indexOf(
+        normalizeFileName(path.relative(process.cwd(), moduleId)),
+      );
+      return rank === -1 ? this.filteredTestFiles.length : rank;
+    };
+    sequence.sequencer = class implements TestSequencer {
+      private readonly sequencer: TestSequencer;
+
+      constructor(ctx: Vitest) {
+        this.sequencer = new ConfiguredSequencer(ctx);
+      }
+
+      public shard(files: TestSpecification[]) {
+        return this.sequencer.shard(files);
+      }
+
+      public async sort(files: TestSpecification[]) {
+        const sorted = await this.sequencer.sort(files);
+        return sorted.sort((a, b) => rankOf(a) - rankOf(b));
+      }
+    };
   }
 
   public async dryRun(options: DryRunOptions): Promise<DryRunResult> {
@@ -293,6 +332,7 @@ export class VitestTestRunner implements TestRunner {
       this.options.vitest.related && relatedFiles
         ? relatedFiles.map(normalizeFileName)
         : undefined;
+    this.filteredTestFiles = [];
     let testFilesToRun: string[] | undefined = explicitTestFiles;
     if (testIds.length > 0) {
       const parsedTests = testIds.map(fromTestId);
@@ -304,6 +344,7 @@ export class VitestTestRunner implements TestRunner {
         .join('|');
       const regex = new RegExp(`(?:${regexTestNameFilter})\\s*$`);
       testFilesToRun = parsedTests.map(({ file }) => file);
+      this.filteredTestFiles = [...new Set(testFilesToRun)];
       this.ctx!.projects.forEach((project) => {
         project.config.testNamePattern = regex;
       });
