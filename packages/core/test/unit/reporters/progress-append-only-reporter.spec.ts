@@ -13,10 +13,15 @@ const HUNDRED_SECONDS = ONE_SECOND * 100;
 
 describe(ProgressAppendOnlyReporter.name, () => {
   let sut: ProgressAppendOnlyReporter;
+  let setIntervalSpy: sinon.SinonSpy<
+    Parameters<typeof setInterval>,
+    NodeJS.Timeout
+  >;
 
   beforeEach(() => {
     sut = new ProgressAppendOnlyReporter();
     sinon.useFakeTimers();
+    setIntervalSpy = sinon.spy(globalThis, 'setInterval');
     sinon.stub(process.stdout, 'write');
   });
 
@@ -81,6 +86,11 @@ describe(ProgressAppendOnlyReporter.name, () => {
 
     it('should not show show progress directly', () => {
       expect(process.stdout.write).to.not.have.been.called;
+    });
+
+    it('should not keep the process alive', () => {
+      sinon.assert.calledOnce(setIntervalSpy);
+      expect(setIntervalSpy.firstCall.returnValue.hasRef()).false;
     });
 
     it('should log correct info after ten seconds without completed tests', () => {
