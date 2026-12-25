@@ -511,7 +511,7 @@ function hasMultipleWorkers(
     // vitest < 4 uses the limit that the root config has for the pool, and ignores the project config
     const { maxThreads, maxForks } =
       (rootConfig as LegacyPoolOptions).poolOptions?.[pool] ?? {};
-    return (maxThreads ?? maxForks) !== 1;
+    return (maxThreads ?? maxForks ?? rootConfig.maxWorkers) !== 1;
   }
   // vitest 4 doesn't use the root `maxWorkers` for a browser project
   if (browser.enabled && !maxWorkers) {

@@ -409,6 +409,13 @@ describe(VitestTestRunner.name, () => {
           expect(await actSort({ maxWorkers: 1 })).deep.eq([1, 0]);
         });
 
+        it('should follow the test filter when the pool has no limit and the root config has one worker', async () => {
+          setPoolOptions({ forks: { maxForks: 1 } });
+          vitestStub.config.maxWorkers = 1;
+
+          expect(await actSort({ maxWorkers: 2 })).deep.eq([0, 1]);
+        });
+
         it('should use the order of the configured sequencer when only another pool has a limit', async () => {
           setPoolOptions({ forks: { maxForks: 1 } });
 
