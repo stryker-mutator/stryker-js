@@ -1,6 +1,7 @@
 import sinon from 'sinon';
 import { expect } from 'chai';
 import fs from 'fs';
+import path from 'path';
 import {
   assertions,
   factory,
@@ -12,7 +13,8 @@ import {
   MutantRunStatus,
   TestRunnerCapabilities,
 } from '@stryker-mutator/api/test-runner';
-import { Vitest } from 'vitest/node';
+import { TestSequencer, TestSpecification, Vitest } from 'vitest/node';
+import { normalizeFileName } from '@stryker-mutator/util';
 
 import { VitestTestRunner } from '../../src/vitest-test-runner.js';
 import { VitestRunnerOptionsWithStrykerOptions } from '../../src/vitest-runner-options-with-stryker-options.js';
@@ -245,6 +247,198 @@ describe(VitestTestRunner.name, () => {
         'mode',
         'mutant',
       );
+    });
+  });
+
+  describe('test file order', () => {
+    let sequencer: TestSequencer;
+    const createSpecifications = (...fileNames: string[]) =>
+      fileNames.map(
+        (fileName) =>
+          ({
+            moduleId: normalizeFileName(path.resolve(fileName)),
+          }) as TestSpecification,
+      );
+
+    beforeEach(async () => {
+      await sut.init();
+      sequencer = new vitestStub.config.sequence.sequencer(vitestStub);
+    });
+
+    it('should follow the test filter in a mutant run', async () => {
+      const [a, b, c] = createSpecifications(
+        'a.spec.js',
+        'b.spec.js',
+        'c.spec.js',
+      );
+      await sut.mutantRun(
+        factory.mutantRunOptions({
+          testFilter: [
+            'c.spec.js#1',
+            'a.spec.js#2',
+            'c.spec.js#3',
+            'b.spec.js#4',
+          ],
+        }),
+      );
+
+      expect(await sequencer.sort([a, b, c])).deep.eq([c, a, b]);
+    });
+
+    it('should run files that are not in the test filter last', async () => {
+      const [a, b, c] = createSpecifications(
+        'nested/b.spec.js',
+        'b.spec.js',
+        'c.spec.js',
+      );
+      await sut.mutantRun(
+        factory.mutantRunOptions({ testFilter: ['b.spec.js#1'] }),
+      );
+
+      expect(await sequencer.sort([a, b, c])).deep.eq([b, c, a]);
+    });
+
+    it('should use the order of the configured sequencer when there is no test filter', async () => {
+      const [a, b, c] = createSpecifications(
+        'a.spec.js',
+        'b.spec.js',
+        'c.spec.js',
+      );
+      await sut.mutantRun(
+        factory.mutantRunOptions({ testFilter: ['b.spec.js#1'] }),
+      );
+      await sut.dryRun(factory.dryRunOptions());
+
+      expect(await sequencer.sort([a, b, c])).deep.eq([c, b, a]);
+    });
+
+    describe('with projects', () => {
+      const createProject = (config: object = {}) =>
+        ({
+          config: { browser: { enabled: false }, ...config },
+        }) as TestSpecification['project'];
+
+      const actSort = async (config: {
+        maxWorkers?: number;
+        browser?: { enabled: boolean };
+      }) => {
+        const project = createProject(config);
+        const files = createSpecifications('a.spec.js', 'b.spec.js').map(
+          (specification) =>
+            ({
+              ...specification,
+              pool: 'threads',
+              project,
+            }) as TestSpecification,
+        );
+        await sut.mutantRun(
+          factory.mutantRunOptions({
+            testFilter: ['a.spec.js#1', 'b.spec.js#1'],
+          }),
+        );
+        const sorted = await sequencer.sort(files);
+        return sorted.map((file) => files.indexOf(file));
+      };
+
+      it('should follow the test filter in a project with one worker', async () => {
+        expect(await actSort({ maxWorkers: 1 })).deep.eq([0, 1]);
+      });
+
+      it('should use the order of the configured sequencer in a project with more than one worker', async () => {
+        expect(await actSort({ maxWorkers: 2 })).deep.eq([1, 0]);
+      });
+
+      it('should use the number of workers of the root config when the project has none', async () => {
+        expect(await actSort({})).deep.eq([0, 1]);
+
+        vitestStub.config.maxWorkers = 2;
+        expect(await actSort({})).deep.eq([1, 0]);
+      });
+
+      it('should use the order of the configured sequencer in a browser project without a number of workers', async () => {
+        expect(await actSort({ browser: { enabled: true } })).deep.eq([1, 0]);
+        expect(
+          await actSort({ browser: { enabled: true }, maxWorkers: 1 }),
+        ).deep.eq([0, 1]);
+      });
+
+      it('should only sort neighboring files of the same project', async () => {
+        const files = createSpecifications(
+          'a.spec.js',
+          'b.spec.js',
+          'c.spec.js',
+          'd.spec.js',
+        );
+        const [first, second] = [createProject(), createProject()];
+        const [a, b, c, d] = files.map(
+          (file, i) =>
+            ({ ...file, project: i < 2 ? first : second }) as TestSpecification,
+        );
+        await sut.mutantRun(
+          factory.mutantRunOptions({
+            testFilter: [
+              'a.spec.js#1',
+              'c.spec.js#1',
+              'b.spec.js#1',
+              'd.spec.js#1',
+            ],
+          }),
+        );
+
+        expect(await sequencer.sort([a, b, c, d])).deep.eq([c, d, a, b]);
+      });
+
+      describe('with vitest < 4', () => {
+        const setPoolOptions = (poolOptions: object) =>
+          Object.assign(vitestStub.config, { poolOptions });
+
+        beforeEach(() => {
+          sinon.stub(vitestWrapper, 'version').value('3.2.4');
+        });
+
+        it('should follow the test filter when the pool has one worker, whatever `maxWorkers` is', async () => {
+          setPoolOptions({ threads: { maxThreads: 1 } });
+          vitestStub.config.maxWorkers = 2;
+
+          expect(await actSort({ maxWorkers: 2 })).deep.eq([0, 1]);
+        });
+
+        it('should use the order of the configured sequencer when the pool has more than one worker', async () => {
+          setPoolOptions({ threads: { maxThreads: 2 } });
+
+          expect(await actSort({ maxWorkers: 1 })).deep.eq([1, 0]);
+        });
+
+        it('should follow the test filter when the pool has no limit and the root config has one worker', async () => {
+          setPoolOptions({ forks: { maxForks: 1 } });
+          vitestStub.config.maxWorkers = 1;
+
+          expect(await actSort({ maxWorkers: 2 })).deep.eq([0, 1]);
+        });
+
+        it('should use the order of the configured sequencer when only another pool has a limit', async () => {
+          setPoolOptions({ forks: { maxForks: 1 } });
+
+          expect(await actSort({ maxWorkers: 1 })).deep.eq([1, 0]);
+        });
+      });
+    });
+
+    it('should use the order of the configured sequencer when vitest does not provide a module id', async () => {
+      const files = [{}, {}] as TestSpecification[];
+      await sut.mutantRun(
+        factory.mutantRunOptions({ testFilter: ['b.spec.js#1'] }),
+      );
+
+      const [first, second] = await sequencer.sort(files);
+      expect(first).eq(files[1]);
+      expect(second).eq(files[0]);
+    });
+
+    it('should shard with the configured sequencer', async () => {
+      const [a, b] = createSpecifications('a.spec.js', 'b.spec.js');
+
+      expect(await sequencer.shard([a, b])).deep.eq([b]);
     });
   });
 

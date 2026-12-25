@@ -12,6 +12,7 @@ import {
   schema,
 } from '@stryker-mutator/api/core';
 import { Reporter } from '@stryker-mutator/api/report';
+import { SuccessTestResult } from '@stryker-mutator/api/test-runner';
 
 import { MutantTestPlanner } from '../../../src/mutants/index.js';
 import { coreTokens } from '../../../src/di/index.js';
@@ -427,6 +428,78 @@ describe(MutantTestPlanner.name, () => {
         expect(plan2.netTime).eq(10); // spec2
         expect(plan1.runOptions.timeout).eq(calculateTimeout(42)); // spec1 + spec3
         expect(plan2.runOptions.timeout).eq(calculateTimeout(10)); // spec2
+      });
+
+      describe('test filter order', () => {
+        async function actTestFilter(
+          fileName: string,
+          ...tests: Array<Partial<SuccessTestResult>>
+        ) {
+          const testResults = tests.map((test) =>
+            factory.successTestResult(test),
+          );
+          testCoverage.addTest(...testResults);
+          testCoverage.addCoverage(
+            '1',
+            testResults.map(({ id }) => id),
+          );
+          const [plan] = await act([factory.mutant({ id: '1', fileName })]);
+          assertIsRunPlan(plan);
+          return plan;
+        }
+
+        it('should start with the test file that shares the longest path with the mutated file', async () => {
+          const { runOptions } = await actTestFilter(
+            'src/foo.js',
+            { id: 'far', fileName: 'test/e2e.spec.js', timeSpentMs: 1 },
+            { id: 'near', fileName: 'src/bar.spec.js', timeSpentMs: 2 },
+            { id: 'nearest', fileName: 'src/foo.spec.js', timeSpentMs: 3 },
+            { id: 'in-source', fileName: 'src/foo.js', timeSpentMs: 4 },
+          );
+          expect(runOptions.testFilter).deep.eq([
+            'in-source',
+            'nearest',
+            'near',
+            'far',
+          ]);
+        });
+
+        it('should run the fastest test file first when the shared paths are equally long', async () => {
+          const { runOptions } = await actTestFilter(
+            'src/foo.js',
+            { id: 'slow1', fileName: 'test/a.spec.js', timeSpentMs: 5 },
+            { id: 'fast', fileName: 'test/b.spec.js', timeSpentMs: 9 },
+            { id: 'slow2', fileName: 'test/a.spec.js', timeSpentMs: 5 },
+          );
+          expect(runOptions.testFilter).deep.eq(['fast', 'slow1', 'slow2']);
+        });
+
+        it('should keep the order of the tests in a test file', async () => {
+          const { runOptions } = await actTestFilter(
+            'src/foo.js',
+            { id: 'spec1', fileName: 'src/foo.spec.js', timeSpentMs: 20 },
+            { id: 'spec2', fileName: 'src/foo.spec.js', timeSpentMs: 10 },
+          );
+          expect(runOptions.testFilter).deep.eq(['spec1', 'spec2']);
+        });
+
+        it('should keep the order of the tests when their file names are unknown', async () => {
+          const { runOptions } = await actTestFilter(
+            'src/foo.js',
+            { id: 'spec1', fileName: undefined, timeSpentMs: 20 },
+            { id: 'spec2', fileName: undefined, timeSpentMs: 10 },
+          );
+          expect(runOptions.testFilter).deep.eq(['spec1', 'spec2']);
+        });
+
+        it('should not change the order of coveredBy', async () => {
+          const { mutant } = await actTestFilter(
+            'src/foo.js',
+            { id: 'far', fileName: 'test/foo.spec.js' },
+            { id: 'near', fileName: 'src/foo.spec.js' },
+          );
+          expect(mutant.coveredBy).deep.eq(['far', 'near']);
+        });
       });
     });
     describe('with testFiles option', () => {
