@@ -1,3 +1,5 @@
+import path from 'path';
+
 import type { execaCommand } from 'execa';
 import {
   Injector,
@@ -77,7 +79,7 @@ export class MutantInstrumenterExecutor {
     this.writeInstrumentedFiles(instrumentResult);
     await preprocess.preprocess(this.project);
 
-    // Initialize the checker pool
+    // Create the checker pool, the checkers initialize in the background
     const concurrencyTokenProviderProvider = this.injector.provideClass(
       coreTokens.concurrencyTokenProvider,
       ConcurrencyTokenProvider,
@@ -95,7 +97,9 @@ export class MutantInstrumenterExecutor {
       .provideFactory(coreTokens.checkerFactory, createCheckerFactory)
       .provideFactory(coreTokens.checkerPool, createCheckerPool);
     const checkerPool = checkerPoolProvider.resolve(coreTokens.checkerPool);
-    await checkerPool.init();
+    if (this.shouldInitializeCheckersFirst()) {
+      await checkerPool.init();
+    }
 
     // Feed the sandbox
     const dryRunProvider = checkerPoolProvider
@@ -104,6 +108,21 @@ export class MutantInstrumenterExecutor {
     const sandbox = dryRunProvider.resolve(coreTokens.sandbox);
     await sandbox.init();
     return dryRunProvider;
+  }
+
+  /**
+   * Checkers read the project from disk during initialization, so the files they read should not change in the meantime.
+   * They do when mutating in place, and they might when the build command writes outside of the sandbox.
+   * The sandbox itself can be part of the project, because a tsconfig file only excludes directories that start with a dot by default.
+   */
+  private shouldInitializeCheckersFirst(): boolean {
+    return (
+      this.options.inPlace ||
+      Boolean(this.options.buildCommand) ||
+      !path
+        .basename(path.relative(process.cwd(), this.options.tempDirName))
+        .startsWith('.')
+    );
   }
 
   private readFilesToMutate() {
