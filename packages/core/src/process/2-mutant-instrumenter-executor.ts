@@ -119,7 +119,9 @@ export class MutantInstrumenterExecutor {
     return (
       this.options.inPlace ||
       Boolean(this.options.buildCommand) ||
-      !path.basename(path.resolve(this.options.tempDirName)).startsWith('.')
+      !path
+        .basename(path.relative(process.cwd(), this.options.tempDirName))
+        .startsWith('.')
     );
   }
 

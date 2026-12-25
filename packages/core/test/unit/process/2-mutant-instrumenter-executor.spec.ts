@@ -1,3 +1,5 @@
+import path from 'path';
+
 import sinon from 'sinon';
 import { expect } from 'chai';
 import { Injector } from 'typed-inject';
@@ -200,6 +202,23 @@ describe(MutantInstrumenterExecutor.name, () => {
       await onGoingExecute;
       expect(injectorMock.provideClass).calledWith(coreTokens.sandbox, Sandbox);
     });
+  });
+
+  it('should initialize the CheckerPool before creating the sandbox when the temp directory is a project directory with a leading dot', async () => {
+    const projectDirectory = path.resolve('.project');
+    sinon.stub(process, 'cwd').returns(projectDirectory);
+    testInjector.options.tempDirName = '.';
+    const initTask = new Task();
+    checkerPoolMock.init.returns(initTask.promise);
+
+    const onGoingExecute = sut.execute();
+    await tick(5);
+    expect(checkerPoolMock.init).called;
+    expect(injectorMock.provideClass).not.calledWith(coreTokens.sandbox);
+
+    initTask.resolve();
+    await onGoingExecute;
+    expect(injectorMock.provideClass).calledWith(coreTokens.sandbox, Sandbox);
   });
 
   it('should provide mutants in the result', async () => {
