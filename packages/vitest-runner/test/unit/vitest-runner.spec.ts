@@ -313,15 +313,22 @@ describe(VitestTestRunner.name, () => {
     });
 
     describe('with projects', () => {
+      const createProject = (config: object = {}) =>
+        ({
+          config: { browser: { enabled: false }, ...config },
+        }) as TestSpecification['project'];
+
       const actSort = async (config: {
         maxWorkers?: number;
         browser?: { enabled: boolean };
       }) => {
+        const project = createProject(config);
         const files = createSpecifications('a.spec.js', 'b.spec.js').map(
           (specification) =>
             ({
               ...specification,
-              project: { config: { browser: { enabled: false }, ...config } },
+              pool: 'threads',
+              project,
             }) as TestSpecification,
         );
         await sut.mutantRun(
@@ -353,6 +360,60 @@ describe(VitestTestRunner.name, () => {
         expect(
           await actSort({ browser: { enabled: true }, maxWorkers: 1 }),
         ).deep.eq([0, 1]);
+      });
+
+      it('should only sort neighboring files of the same project', async () => {
+        const files = createSpecifications(
+          'a.spec.js',
+          'b.spec.js',
+          'c.spec.js',
+          'd.spec.js',
+        );
+        const [first, second] = [createProject(), createProject()];
+        const [a, b, c, d] = files.map(
+          (file, i) =>
+            ({ ...file, project: i < 2 ? first : second }) as TestSpecification,
+        );
+        await sut.mutantRun(
+          factory.mutantRunOptions({
+            testFilter: [
+              'a.spec.js#1',
+              'c.spec.js#1',
+              'b.spec.js#1',
+              'd.spec.js#1',
+            ],
+          }),
+        );
+
+        expect(await sequencer.sort([a, b, c, d])).deep.eq([c, d, a, b]);
+      });
+
+      describe('with vitest < 4', () => {
+        const setPoolOptions = (poolOptions: object) =>
+          Object.assign(vitestStub.config, { poolOptions });
+
+        beforeEach(() => {
+          sinon.stub(vitestWrapper, 'version').value('3.2.4');
+        });
+
+        it('should follow the test filter when the pool has one worker, whatever `maxWorkers` is', async () => {
+          setPoolOptions({ threads: { maxThreads: 1 } });
+          vitestStub.config.maxWorkers = 2;
+
+          expect(await actSort({ maxWorkers: 2 })).deep.eq([0, 1]);
+        });
+
+        it('should use the order of the configured sequencer when the pool has more than one worker', async () => {
+          setPoolOptions({ threads: { maxThreads: 2 } });
+
+          expect(await actSort({ maxWorkers: 1 })).deep.eq([1, 0]);
+        });
+
+        it('should use the order of the configured sequencer when only another pool has a limit', async () => {
+          setPoolOptions({ forks: { maxForks: 1 } });
+
+          expect(await actSort({ maxWorkers: 1 })).deep.eq([1, 0]);
+        });
       });
     });
 

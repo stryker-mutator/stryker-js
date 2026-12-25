@@ -37,7 +37,6 @@ import {
 
 import {
   vitestWrapper,
-  TestProject,
   TestSequencer,
   TestSpecification,
   Vitest,
@@ -250,16 +249,19 @@ export class VitestTestRunner implements TestRunner {
    * Test files that aren't in there keep the order of the configured sequencer.
    * So do the test files of a project with more than one worker: vitest can lose the results
    * when several of them fail at the same time, and this order makes that more likely.
+   * Only neighboring files of the same project are sorted, so the projects keep their order.
    */
   #sequenceByTestFilter() {
     const { sequence } = this.ctx!.config;
     const ConfiguredSequencer = sequence.sequencer;
     // vitest < 2.1 doesn't provide a moduleId
-    const rankOf = ({ moduleId = '', project }: TestSpecification) => {
-      const rank = hasMultipleWorkers(project, this.ctx!.config.maxWorkers)
+    const rankOf = (file: TestSpecification) => {
+      const rank = hasMultipleWorkers(file, this.ctx!.config)
         ? -1
         : this.filteredTestFiles.indexOf(
-            normalizeFileName(path.relative(process.cwd(), moduleId)),
+            normalizeFileName(
+              path.relative(process.cwd(), file.moduleId ?? ''),
+            ),
           );
       return rank === -1 ? this.filteredTestFiles.length : rank;
     };
@@ -276,7 +278,16 @@ export class VitestTestRunner implements TestRunner {
 
       public async sort(files: TestSpecification[]) {
         const sorted = await this.sequencer.sort(files);
-        return sorted.sort((a, b) => rankOf(a) - rankOf(b));
+        let block = 0;
+        const blocks = new Map(
+          sorted.map((file, i) => [
+            file,
+            i > 0 && file.project !== sorted[i - 1].project ? ++block : block,
+          ]),
+        );
+        return sorted.sort(
+          (a, b) => blocks.get(a)! - blocks.get(b)! || rankOf(a) - rankOf(b),
+        );
       }
     };
   }
@@ -481,19 +492,32 @@ export class VitestTestRunner implements TestRunner {
   }
 }
 
+/**
+ * The pool options of vitest < 4
+ */
+interface LegacyPoolOptions {
+  poolOptions?: Record<string, { maxThreads?: number; maxForks?: number }>;
+}
+
 function hasMultipleWorkers(
-  project: TestProject | undefined,
-  rootMaxWorkers: number | undefined,
+  { project, pool }: TestSpecification,
+  rootConfig: Vitest['config'],
 ): boolean {
   if (!project) {
     return false;
   }
   const { browser, maxWorkers } = project.config;
+  if (semver.lt(vitestWrapper.version, '4.0.0') && !browser.enabled) {
+    // vitest < 4 uses the limit that the root config has for the pool, and ignores the project config
+    const { maxThreads, maxForks } =
+      (rootConfig as LegacyPoolOptions).poolOptions?.[pool] ?? {};
+    return (maxThreads ?? maxForks) !== 1;
+  }
   // vitest 4 doesn't use the root `maxWorkers` for a browser project
   if (browser.enabled && !maxWorkers) {
     return true;
   }
-  return (maxWorkers || rootMaxWorkers || 1) > 1;
+  return (maxWorkers || rootConfig.maxWorkers || 1) > 1;
 }
 
 export const vitestTestRunnerFactory = createVitestTestRunnerFactory();
