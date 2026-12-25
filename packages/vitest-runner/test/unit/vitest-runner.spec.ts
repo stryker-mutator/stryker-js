@@ -466,4 +466,116 @@ describe(VitestTestRunner.name, () => {
       sinon.assert.notCalled(testInjector.logger.warn);
     });
   });
+
+  describe('bail cancel race', () => {
+    const emptyRunResult = { testModules: [], unhandledErrors: [] };
+
+    const setCancelling = (mock: Vitest, isCancelling: boolean) => {
+      Object.assign(mock, { isCancelling });
+    };
+
+    const attachCancelStub = (mock: Vitest) => {
+      const cancelStub = sinon.stub().resolves();
+      mock.cancelCurrentRun = cancelStub;
+      setCancelling(mock, false);
+      return cancelStub;
+    };
+
+    it('should report a mutant as killed when bail cancels for test-failure before the failing result arrives', async () => {
+      attachCancelStub(vitestStub);
+      await sut.init();
+      vitestStub.start.callsFake(async () => {
+        setCancelling(vitestStub, true);
+        await vitestStub.cancelCurrentRun('test-failure');
+        return emptyRunResult;
+      });
+
+      const result = await sut.mutantRun(factory.mutantRunOptions());
+
+      assertions.expectKilled(result);
+      expect(result.killedBy).deep.equal(['stryker-vitest-bail-race']);
+      expect(result.nrOfTests).eq(1);
+    });
+
+    it('should not fabricate a failure when cancelled for another reason', async () => {
+      attachCancelStub(vitestStub);
+      await sut.init();
+      vitestStub.start.callsFake(async () => {
+        setCancelling(vitestStub, true);
+        await vitestStub.cancelCurrentRun('keyboard-input');
+        return emptyRunResult;
+      });
+
+      const result = await sut.mutantRun(factory.mutantRunOptions());
+
+      assertions.expectSurvived(result);
+      expect(result.nrOfTests).eq(0);
+    });
+
+    it('should not fabricate a failure when disableBail is true', async () => {
+      options.disableBail = true;
+      attachCancelStub(vitestStub);
+      await sut.init();
+      vitestStub.start.callsFake(async () => {
+        setCancelling(vitestStub, true);
+        await vitestStub.cancelCurrentRun('test-failure');
+        return emptyRunResult;
+      });
+
+      const result = await sut.mutantRun(factory.mutantRunOptions());
+
+      assertions.expectSurvived(result);
+      expect(result.nrOfTests).eq(0);
+    });
+
+    it('should not add a synthetic failure when a failing test result was already received', async () => {
+      attachCancelStub(vitestStub);
+      sinon.stub(vitestStub.state, 'getFiles').returns([
+        createVitestFile({
+          result: { state: 'fail' },
+          tasks: [
+            createVitestTest({
+              result: {
+                state: 'fail',
+                errors: [{ message: 'Assertion failed' }],
+              },
+            }),
+          ],
+        }),
+      ]);
+      await sut.init();
+      vitestStub.start.callsFake(async () => {
+        setCancelling(vitestStub, true);
+        await vitestStub.cancelCurrentRun('test-failure');
+        return emptyRunResult;
+      });
+
+      const result = await sut.mutantRun(factory.mutantRunOptions());
+
+      assertions.expectKilled(result);
+      expect(result.failureMessage).eq('Assertion failed');
+      expect(result.nrOfTests).eq(1);
+    });
+
+    it('should reset cancelReason on subsequent runs and wrap cancelCurrentRun only once', async () => {
+      const cancelStub = attachCancelStub(vitestStub);
+      await sut.init();
+      vitestStub.start.onFirstCall().callsFake(async () => {
+        setCancelling(vitestStub, true);
+        await vitestStub.cancelCurrentRun('test-failure');
+        return emptyRunResult;
+      });
+      vitestStub.start.onSecondCall().callsFake(() => {
+        setCancelling(vitestStub, true);
+        return Promise.resolve(emptyRunResult);
+      });
+
+      const first = await sut.mutantRun(factory.mutantRunOptions());
+      const second = await sut.mutantRun(factory.mutantRunOptions());
+
+      assertions.expectKilled(first);
+      assertions.expectSurvived(second);
+      sinon.assert.calledOnce(cancelStub);
+    });
+  });
 });
