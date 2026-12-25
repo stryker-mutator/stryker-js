@@ -12,7 +12,8 @@ export class ProgressAppendOnlyReporter extends ProgressKeeper {
   ): void {
     super.onMutationTestingPlanReady(event);
     if (event.mutantPlans.length) {
-      this.intervalReference = setInterval(() => this.render(), 10000);
+      // Unref, because `onMutationTestReportReady` never comes to clear this when the run fails
+      this.intervalReference = setInterval(() => this.render(), 10000).unref();
     }
   }
 
