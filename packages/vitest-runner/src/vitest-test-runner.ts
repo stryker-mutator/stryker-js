@@ -289,13 +289,15 @@ export class VitestTestRunner implements TestRunner {
     testFiles: explicitTestFiles,
   }: RunFilter = {}): Promise<DryRunResult> {
     this.resetContext();
+    const parsedTests = testIds.map(fromTestId);
+    // Test ids that name a test come from the coverage, so run them even when vitest doesn't see them as related.
+    const filterNamesTests = parsedTests.some(({ test }) => test);
     this.ctx!.config.related =
-      this.options.vitest.related && relatedFiles
+      this.options.vitest.related && relatedFiles && !filterNamesTests
         ? relatedFiles.map(normalizeFileName)
         : undefined;
     let testFilesToRun: string[] | undefined = explicitTestFiles;
-    if (testIds.length > 0) {
-      const parsedTests = testIds.map(fromTestId);
+    if (parsedTests.length > 0) {
       // Anchor the end of the pattern: it is matched against the full test name, so without it
       // a filter for "calc add" would also select "calc add negative". The start can't be anchored,
       // as vitest prefixes the name. Allow trailing whitespace: test ids have it trimmed, the full name doesn't.

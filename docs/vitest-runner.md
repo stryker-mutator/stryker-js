@@ -52,7 +52,7 @@ Configure the `--dir <path>` command line option. See https://vitest.dev/guide/c
 
 Default: `true`
 
-If set to `true`, Vitest will only run tests that are related to the mutated files. It uses the [`related`](https://vitest.dev/guide/cli.html#vitest-related) under the hood. Disable this if your test files don't import your source files directly, for example when using API calls to call your server code in integration tests.
+If set to `true`, Vitest will only run tests that are related to the mutated files. It uses the [`related`](https://vitest.dev/guide/cli.html#vitest-related) under the hood. When StrykerJS already knows which tests cover a mutant, it runs those tests instead. Disable this if your test files don't import your source files directly, for example when using API calls to call your server code in integration tests.
 
 ### vitest.pool [`threads` | `forks` | `vmThreads` | `vmForks`]
 

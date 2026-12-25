@@ -71,11 +71,38 @@ describe('Vitest runner related', () => {
     const actualResultMath = await sut.mutantRun(
       factory.mutantRunOptions({
         activeMutant: factory.mutant({ id: '9' }),
-        testFilter: [mathTest1],
         sandboxFileName: mathFileName,
       }),
     );
     assertions.expectKilled(actualResultMath);
+  });
+
+  it('should run the tests of the test filter when they are not related to the mutated file', async () => {
+    options.vitest.related = true;
+    const actualResult = await sut.mutantRun(
+      factory.mutantRunOptions({
+        activeMutant: factory.mutant({ id: '9' }),
+        testFilter: [mathTest1],
+        sandboxFileName: stringUtilsFileName,
+      }),
+    );
+    assertions.expectKilled(actualResult);
+  });
+
+  it('should only run related test files when the test filter does not name tests', async () => {
+    options.vitest.related = true;
+    const actualResult = await sut.mutantRun(
+      factory.mutantRunOptions({
+        activeMutant: factory.mutant({ id: '9' }),
+        testFilter: [
+          path.resolve(sandbox.tmpDir, 'src', 'math.spec.ts'), // kills the mutant, but isn't related
+          path.resolve(sandbox.tmpDir, 'src', 'string-utils.spec.ts'),
+        ],
+        sandboxFileName: stringUtilsFileName,
+      }),
+    );
+    assertions.expectSurvived(actualResult);
+    expect(actualResult.nrOfTests).eq(1);
   });
 
   it('should support related = false', async () => {
