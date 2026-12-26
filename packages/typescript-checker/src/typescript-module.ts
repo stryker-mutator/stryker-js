@@ -1,16 +1,14 @@
+import { createRequire } from 'module';
+import path from 'path';
+import { pathToFileURL } from 'url';
+
 import semver from 'semver';
-import ts from 'typescript';
+import type ts from 'typescript';
 
-// Resolve the version and both native entry points from the same TypeScript peer.
-export const typescriptModule = {
-  version: ts.version,
-  async importModule(specifier: string): Promise<unknown> {
-    return import(specifier);
-  },
-};
-
-export function getCompilerKind(): 'classic' | 'native' {
-  const { version } = typescriptModule;
+export function getCompilerKind(
+  name: string,
+  version: string,
+): 'classic' | 'native' {
   if (semver.satisfies(version, '>=7.1.0')) {
     return 'native';
   }
@@ -21,25 +19,66 @@ export function getCompilerKind(): 'classic' | 'native' {
     return 'classic';
   }
   throw new Error(
-    `Unsupported typescript@${version}. Install TypeScript 7.1 or later for the native checker, or TypeScript 3.6 through 6.x for the classic checker.`,
+    `Unsupported ${name}@${version}. Install TypeScript 7.1 or later for the native checker, or TypeScript 3.6 through 6.x for the classic checker.`,
   );
 }
 
-export async function loadTypescriptNative() {
-  async function load<T>(specifier: string): Promise<T> {
+// The plugin can live outside the project, especially in pnpm's virtual store.
+// Bind resolution once per checker so both APIs use the project's installation.
+export class TypescriptModule {
+  private readonly require = createRequire(path.resolve('package.json'));
+  private readonly directory: string;
+  private readonly version: string;
+  public readonly kind: 'classic' | 'native';
+
+  constructor(private readonly name: string) {
+    const manifest = `${name}/package.json`;
     try {
-      return (await typescriptModule.importModule(specifier)) as T;
+      const file = this.require.resolve(manifest);
+      this.directory = path.dirname(file);
+      this.version = (this.require(file) as { version: string }).version;
     } catch (cause) {
       throw new Error(
-        `Could not load "${specifier}" from typescript@${typescriptModule.version}. Check your TypeScript installation.`,
+        `Could not load "${manifest}" from the project. Check typescriptChecker.typescriptModule.`,
+        { cause },
+      );
+    }
+    this.kind = getCompilerKind(name, this.version);
+  }
+
+  public loadClassic(): typeof ts {
+    return this.require(this.resolve(this.name)) as typeof ts;
+  }
+
+  public async loadNative() {
+    const sync =
+      await this.importModule<typeof import('@typescript/native/sync')>('sync');
+    const { createFileSystemLayer } =
+      await this.importModule<typeof import('@typescript/native/fs')>('fs');
+    return { sync, createFileSystemLayer };
+  }
+
+  private resolve(specifier: string): string {
+    const file = this.require.resolve(specifier);
+    // Node can find a missing entry point in a parent project's node_modules.
+    if (!file.startsWith(this.directory + path.sep)) {
+      throw new Error(
+        `"${specifier}" resolved outside the selected TypeScript installation at "${this.directory}".`,
+      );
+    }
+    return file;
+  }
+
+  private async importModule<T>(entry: 'sync' | 'fs'): Promise<T> {
+    const specifier = `${this.name}/${entry}`;
+    try {
+      const url = pathToFileURL(this.resolve(specifier));
+      return (await import(url.href)) as T;
+    } catch (cause) {
+      throw new Error(
+        `Could not load "${specifier}" from ${this.name}@${this.version}. Check your TypeScript installation.`,
         { cause },
       );
     }
   }
-
-  const sync =
-    await load<typeof import('@typescript/native/sync')>('typescript/sync');
-  const { createFileSystemLayer } =
-    await load<typeof import('@typescript/native/fs')>('typescript/fs');
-  return { sync, createFileSystemLayer };
 }

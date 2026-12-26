@@ -1,10 +1,9 @@
-import { createRequire } from 'node:module';
-
 import { expect } from 'chai';
 
 import {
   expectMetricsJsonToMatchSnapshot,
   readMutationTestingJsonResult,
+  readLogFile,
 } from '../../../helpers.js';
 
 describe('TypeScript checker selection', () => {
@@ -12,34 +11,28 @@ describe('TypeScript checker selection', () => {
     await expectMetricsJsonToMatchSnapshot();
   });
 
-  it('should agree on every mutant with distinct classic and native peers', async () => {
+  it('should agree on every mutant with the classic alias and default native compiler', async () => {
     const classic = await readMutationTestingJsonResult();
     const native = await readMutationTestingJsonResult(
       'reports/mutation/mutation-native.json',
     );
 
-    expect(checkerVersion(classic)).to.match(/^6\./);
-    expect(checkerVersion(native)).to.match(/^7\./);
+    expect(classic.config).to.have.nested.property(
+      'typescriptChecker.typescriptModule',
+      'typescript-classic',
+    );
+    expect(native.config).to.have.nested.property(
+      'typescriptChecker.typescriptModule',
+      'typescript',
+    );
+    // Both runs append to the same log and use one checker worker each.
+    // Comparing the scores alone would also pass if both ran the same compiler.
+    expect(
+      (await readLogFile()).match(/Using the native TypeScript checker/g),
+    ).to.have.lengthOf(1);
     expect(outcomes(native)).to.have.deep.members(outcomes(classic));
   });
 });
-
-// The report's dependency table describes the cwd. Resolve from the plugin
-// itself so accidentally running the same checker twice fails this test.
-/** @param {import('mutation-testing-report-schema/api').MutationTestResult} report */
-function checkerVersion(report) {
-  const { plugins } =
-    /** @type {import('@stryker-mutator/api/core').StrykerOptions} */ (
-      report.config
-    );
-  const checker = plugins.find((plugin) =>
-    plugin
-      .replaceAll('\\', '/')
-      .includes('/@stryker-mutator/typescript-checker/'),
-  );
-  expect(checker, 'TypeScript checker plugin path').to.be.a('string');
-  return createRequire(checker)('typescript').version;
-}
 
 /** @param {import('mutation-testing-report-schema/api').MutationTestResult} report */
 function outcomes(report) {

@@ -12,7 +12,7 @@ describe('fs', () => {
     describe('constructor', () => {
       it('should reflect content, name and modified date', () => {
         const modifiedTime = new Date(2010, 1, 1, 2, 3, 4, 4);
-        const sut = new ScriptFile('foo()', 'foo.js', modifiedTime);
+        const sut = new ScriptFile(ts, 'foo()', 'foo.js', modifiedTime);
         expect(sut.fileName).eq('foo.js');
         expect(sut.content).eq('foo()');
         expect(sut.modifiedTime).eq(modifiedTime);
@@ -21,7 +21,7 @@ describe('fs', () => {
       it('should default modifiedDate to now', () => {
         const now = new Date(2010, 1, 2, 3, 4, 5, 6);
         sinon.clock.setSystemTime(now);
-        const sut = new ScriptFile('', '');
+        const sut = new ScriptFile(ts, '', '');
         expect(sut.modifiedTime.valueOf()).eq(
           new Date(2010, 1, 2, 3, 4, 5, 6).valueOf(),
         );
@@ -32,6 +32,7 @@ describe('fs', () => {
       let sut: ScriptFile;
       beforeEach(() => {
         sut = new ScriptFile(
+          ts,
           'add(a, b) { return a + b };',
           'add.js',
           new Date(2010, 1, 1),
@@ -103,6 +104,7 @@ describe('fs', () => {
 
       beforeEach(() => {
         sut = new ScriptFile(
+          ts,
           'add(a, b) { return a + b };',
           'add.js',
           new Date(2010, 1, 1),
@@ -174,6 +176,7 @@ describe('fs', () => {
 
       beforeEach(() => {
         sut = new ScriptFile(
+          ts,
           'add(a, b) { return a + b };',
           'add.js',
           new Date(2010, 1, 1),

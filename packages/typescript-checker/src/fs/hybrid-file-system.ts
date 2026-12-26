@@ -1,7 +1,8 @@
-import ts from 'typescript';
+import type ts from 'typescript';
 import { Logger } from '@stryker-mutator/api/logging';
 import { tokens, commonTokens } from '@stryker-mutator/api/plugin';
 
+import * as pluginTokens from '../plugin-tokens.js';
 import { toPosixFileName } from '../tsconfig-helpers.js';
 
 import { ScriptFile } from './script-file.js';
@@ -16,8 +17,11 @@ import { ScriptFile } from './script-file.js';
 export class HybridFileSystem {
   private readonly files = new Map<string, ScriptFile | undefined>();
 
-  public static inject = tokens(commonTokens.logger);
-  constructor(private readonly log: Logger) {}
+  public static inject = tokens(commonTokens.logger, pluginTokens.typescript);
+  constructor(
+    private readonly log: Logger,
+    private readonly ts: typeof import('typescript'),
+  ) {}
 
   public writeFile(fileName: string, data: string): void {
     fileName = toPosixFileName(fileName);
@@ -26,7 +30,7 @@ export class HybridFileSystem {
       existingFile.write(data);
     } else {
       this.log.trace('Writing to file "%s"', fileName);
-      this.files.set(fileName, new ScriptFile(data, fileName));
+      this.files.set(fileName, new ScriptFile(this.ts, data, fileName));
     }
   }
 
@@ -41,12 +45,12 @@ export class HybridFileSystem {
   public getFile(fileName: string): ScriptFile | undefined {
     fileName = toPosixFileName(fileName);
     if (!this.files.has(fileName)) {
-      const content = ts.sys.readFile(fileName);
+      const content = this.ts.sys.readFile(fileName);
       if (typeof content === 'string') {
-        const modifiedTime = ts.sys.getModifiedTime!(fileName)!;
+        const modifiedTime = this.ts.sys.getModifiedTime!(fileName)!;
         this.files.set(
           fileName,
-          new ScriptFile(content, fileName, modifiedTime),
+          new ScriptFile(this.ts, content, fileName, modifiedTime),
         );
       } else {
         this.files.set(fileName, undefined);

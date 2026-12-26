@@ -25,7 +25,7 @@ npm install --save-dev @stryker-mutator/typescript-checker
 
 ## Configuring
 
-Enable the checker in `stryker.config.json`. Stryker selects the implementation from the version of its `typescript` peer.
+Enable the checker in `stryker.config.json`. Stryker selects the implementation from the version of TypeScript installed in your project.
 
 ```json
 {
@@ -42,9 +42,26 @@ Enable the checker in `stryker.config.json`. Stryker selects the implementation 
 ### Migrating from the native preview
 
 Remove `typescriptChecker.experimentalNativePreview` from your configuration.
-If you used the `@typescript/native` alias, install TypeScript 7.1 or later directly as `typescript` in the project that runs Stryker.
-For example, run `npm install --save-dev typescript@7.1.2`.
-With TypeScript 6 installed as `typescript`, the checker stays classic even if a newer compiler is available under an alias.
+If TypeScript 7.1 or later is installed as `typescript`, no other change is needed. If you installed it under an alias, set `typescriptChecker.typescriptModule` to that alias.
+
+### `typescriptChecker.typescriptModule` [`string`]
+
+Default: `'typescript'`
+
+Stryker resolves this package from the directory where you run Stryker. The selected package supplies both the version and the compiler API.
+
+For example, if other tools still need TypeScript 6 as `typescript`, install TypeScript 7.1 alongside it with `npm install --save-dev @typescript/native@npm:typescript@7.1.2`. Then select the alias in your Stryker configuration.
+
+```json
+{
+  "checkers": ["typescript"],
+  "typescriptChecker": {
+    "typescriptModule": "@typescript/native"
+  }
+}
+```
+
+You can also select a classic compiler by its package name. If Stryker cannot load the configured package, the run fails.
 
 The native checker checks one mutant at a time to identify changes that cause errors in other files.
 It ignores `prioritizePerformanceOverAccuracy`. For projects with references, use TypeScript 6 or point `tsconfigFile` at an individual project without references.

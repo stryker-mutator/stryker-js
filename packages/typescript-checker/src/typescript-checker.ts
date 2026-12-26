@@ -3,7 +3,7 @@
 // TODO: Enable these rules again
 import { EOL } from 'os';
 
-import ts from 'typescript';
+import type ts from 'typescript';
 import { Checker, CheckResult, CheckStatus } from '@stryker-mutator/api/check';
 import {
   tokens,
@@ -19,7 +19,7 @@ import { split, strykerReportBugUrl } from '@stryker-mutator/util';
 import * as pluginTokens from './plugin-tokens.js';
 import { TypescriptCompiler } from './typescript-compiler.js';
 import { createGroups } from './grouping/create-groups.js';
-import { getCompilerKind } from './typescript-module.js';
+import { TypescriptModule } from './typescript-module.js';
 import { toPosixFileName } from './tsconfig-helpers.js';
 import { TSFileNode } from './grouping/ts-file-node.js';
 import { TypescriptCheckerOptionsWithStrykerOptions } from './typescript-checker-options-with-stryker-options.js';
@@ -52,12 +52,18 @@ export function create(injector: Injector<PluginContext>): Checker {
     typescriptCheckerLoggerFactory,
     Scope.Transient,
   );
-  if (getCompilerKind() === 'native') {
+  const { typescriptChecker } = injector.resolve(
+    commonTokens.options,
+  ) as TypescriptCheckerOptionsWithStrykerOptions;
+  const module = new TypescriptModule(typescriptChecker.typescriptModule);
+  if (module.kind === 'native') {
     return checkerInjector
+      .provideValue(pluginTokens.typescriptModule, module)
       .provideClass(pluginTokens.tsCompiler, NativeTypescriptCompiler)
       .injectClass(NativeTypescriptChecker);
   }
   return checkerInjector
+    .provideValue(pluginTokens.typescript, module.loadClassic())
     .provideClass(pluginTokens.fs, HybridFileSystem)
     .provideClass(pluginTokens.tsCompiler, TypescriptCompiler)
     .injectClass(TypescriptChecker);
@@ -75,6 +81,7 @@ export class TypescriptChecker implements Checker {
     commonTokens.logger,
     commonTokens.options,
     pluginTokens.tsCompiler,
+    pluginTokens.typescript,
   );
   private readonly options: TypescriptCheckerOptionsWithStrykerOptions;
 
@@ -82,6 +89,7 @@ export class TypescriptChecker implements Checker {
     private readonly logger: Logger,
     options: StrykerOptions,
     private readonly tsCompiler: TypescriptCompiler,
+    private readonly ts: typeof import('typescript'),
   ) {
     this.options = options as TypescriptCheckerOptionsWithStrykerOptions;
   }
@@ -228,7 +236,7 @@ export class TypescriptChecker implements Checker {
   }
 
   private createErrorText(errors: ts.Diagnostic[]): string {
-    return ts.formatDiagnostics(errors, {
+    return this.ts.formatDiagnostics(errors, {
       getCanonicalFileName: (fileName) => fileName,
       getCurrentDirectory: process.cwd,
       getNewLine: () => EOL,

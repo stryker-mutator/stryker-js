@@ -888,6 +888,9 @@ importers:
       typescript:
         specifier: 7.1.2
         version: 7.1.2
+      typescript-classic:
+        specifier: npm:typescript@6.0.3
+        version: typescript@6.0.3
 
   e2e/test/use-binary-files: {}
 

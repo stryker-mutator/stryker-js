@@ -11,6 +11,12 @@
       "type": "object",
       "default": {},
       "properties": {
+        "typescriptModule": {
+          "description": "Name of the TypeScript package or npm alias to load from the project running Stryker.",
+          "type": "string",
+          "minLength": 1,
+          "default": "typescript"
+        },
         "prioritizePerformanceOverAccuracy": {
           "description": "Trade accuracy for speed when grouping mutants with TypeScript 6 or earlier. The native checker always checks one mutant at a time.",
           "type": "boolean",

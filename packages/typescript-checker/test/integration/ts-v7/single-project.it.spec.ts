@@ -13,7 +13,7 @@ import { CheckResult, CheckStatus } from '@stryker-mutator/api/check';
 
 import { createTypescriptChecker } from '../../../src/index.js';
 import { NativeTypescriptChecker } from '../../../src/ts-native/native-typescript-checker.js';
-import { useNativeCompiler } from './use-native-compiler.js';
+import type { TypescriptCheckerOptionsWithStrykerOptions } from '../../../src/typescript-checker-options-with-stryker-options.js';
 
 const resolveTestResource = path.resolve.bind(
   path,
@@ -30,7 +30,12 @@ describe('Typescript checker (native) on a single project', () => {
   let sut: NativeTypescriptChecker;
 
   beforeEach(() => {
-    useNativeCompiler();
+    (
+      testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
+    ).typescriptChecker = {
+      typescriptModule: '@typescript/native',
+      prioritizePerformanceOverAccuracy: true,
+    };
     testInjector.options.tsconfigFile = resolveTestResource('tsconfig.json');
     sut = testInjector.injector.injectFunction(
       createTypescriptChecker,

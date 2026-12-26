@@ -23,6 +23,7 @@ describe('Typescript checker errors', () => {
     (
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
+      typescriptModule: 'typescript',
       prioritizePerformanceOverAccuracy: true,
     };
     testInjector.options.tsconfigFile = resolveTestResource(
@@ -39,6 +40,7 @@ describe('Typescript checker errors', () => {
     (
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
+      typescriptModule: 'typescript',
       prioritizePerformanceOverAccuracy: true,
     };
     testInjector.options.tsconfigFile = resolveTestResource(
@@ -55,6 +57,7 @@ describe('Typescript checker errors', () => {
     (
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
+      typescriptModule: 'typescript',
       prioritizePerformanceOverAccuracy: true,
     };
     testInjector.options.tsconfigFile = resolveTestResource(

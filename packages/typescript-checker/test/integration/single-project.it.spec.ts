@@ -32,6 +32,7 @@ describe('Typescript checker on a single project', () => {
     (
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
+      typescriptModule: 'typescript',
       prioritizePerformanceOverAccuracy: true,
     };
     testInjector.options.tsconfigFile = resolveTestResource('tsconfig.json');

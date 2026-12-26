@@ -1,6 +1,6 @@
 import path from 'path';
 
-import ts from 'typescript';
+import type ts from 'typescript';
 
 // Override some compiler options that have to do with code quality. When mutating, we're not interested in the resulting code quality
 // See https://github.com/stryker-mutator/stryker-js/issues/391 for more info
@@ -33,16 +33,20 @@ const LOW_EMIT_OPTIONS_FOR_PROJECT_REFERENCES: Readonly<
 
 /**
  * Determines whether or not to use `--build` mode based on "references" being there in the config file
+ * @param compiler The selected TypeScript compiler
  * @param tsconfigFileName The tsconfig file to parse
  */
-export function determineBuildModeEnabled(tsconfigFileName: string): boolean {
-  const tsconfigFile = ts.sys.readFile(tsconfigFileName);
+export function determineBuildModeEnabled(
+  compiler: typeof ts,
+  tsconfigFileName: string,
+): boolean {
+  const tsconfigFile = compiler.sys.readFile(tsconfigFileName);
   if (!tsconfigFile) {
     throw new Error(`File "${tsconfigFileName}" not found!`);
   }
   const useProjectReferences =
     'references' in
-    ts.parseConfigFileTextToJson(tsconfigFileName, tsconfigFile).config;
+    compiler.parseConfigFileTextToJson(tsconfigFileName, tsconfigFile).config;
   return useProjectReferences;
 }
 
@@ -90,17 +94,22 @@ export function overrideOptions(
 
 /**
  * Retrieves the referenced config files based on parsed configuration
+ * @param compiler The selected TypeScript compiler
  * @param parsedConfig The parsed config file
  * @param fromDirName The directory where to resolve from
  */
 export function retrieveReferencedProjects(
+  compiler: typeof ts,
   parsedConfig: { config?: any },
   fromDirName: string,
 ): string[] {
   if (Array.isArray(parsedConfig.config?.references)) {
     return parsedConfig.config?.references.map(
       (reference: ts.ProjectReference) =>
-        path.resolve(fromDirName, ts.resolveProjectReferencePath(reference)),
+        path.resolve(
+          fromDirName,
+          compiler.resolveProjectReferencePath(reference),
+        ),
     );
   }
   return [];

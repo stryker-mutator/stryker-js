@@ -20,20 +20,20 @@ describe('typescript-helpers', () => {
     });
 
     it('should throw an error if the tsconfig file could not be found', () => {
-      expect(() => determineBuildModeEnabled('tsconfig.json')).throws(
+      expect(() => determineBuildModeEnabled(ts, 'tsconfig.json')).throws(
         'File "tsconfig.json" not found',
       );
     });
 
     it('should return true if the tsconfig file has references', () => {
       readFileStub.returns('{ "references": [] }');
-      expect(determineBuildModeEnabled('foo.json')).true;
+      expect(determineBuildModeEnabled(ts, 'foo.json')).true;
       expect(readFileStub).calledWith('foo.json');
     });
 
     it('should return true if the tsconfig file has no references', () => {
       readFileStub.returns('{ "compilerOptions": {} }');
-      expect(determineBuildModeEnabled('foo.json')).false;
+      expect(determineBuildModeEnabled(ts, 'foo.json')).false;
     });
   });
 
@@ -214,13 +214,14 @@ describe('typescript-helpers', () => {
   describe(retrieveReferencedProjects.name, () => {
     it('should result in an empty array when references are missing', () => {
       expect(
-        retrieveReferencedProjects({ config: { compilerOptions: {} } }, ''),
+        retrieveReferencedProjects(ts, { config: { compilerOptions: {} } }, ''),
       ).deep.eq([]);
     });
 
     it('should retrieve referenced projects', () => {
       expect(
         retrieveReferencedProjects(
+          ts,
           { config: { references: [{ path: 'some.json' }] } },
           process.cwd(),
         ),
@@ -230,6 +231,7 @@ describe('typescript-helpers', () => {
     it('should resolve from given dirname', () => {
       expect(
         retrieveReferencedProjects(
+          ts,
           { config: { references: [{ path: 'some.json' }] } },
           'a/b',
         ),

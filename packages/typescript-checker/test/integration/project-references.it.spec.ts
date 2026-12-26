@@ -29,6 +29,7 @@ describe('Typescript checker on a project with project references', () => {
     (
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
+      typescriptModule: 'typescript',
       prioritizePerformanceOverAccuracy: true,
     };
     testInjector.options.tsconfigFile =

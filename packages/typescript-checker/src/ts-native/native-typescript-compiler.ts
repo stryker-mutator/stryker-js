@@ -7,14 +7,19 @@ import { Mutant, StrykerOptions } from '@stryker-mutator/api/core';
 import { Logger } from '@stryker-mutator/api/logging';
 import { tokens, commonTokens } from '@stryker-mutator/api/plugin';
 
-import { loadTypescriptNative } from '../typescript-module.js';
+import * as pluginTokens from '../plugin-tokens.js';
+import type { TypescriptModule } from '../typescript-module.js';
 import { overrideOptions, toPosixFileName } from '../tsconfig-helpers.js';
 
 import { positionToOffset } from './text-helpers.js';
 
 /** Native checking supports one project at a time. */
 export class NativeTypescriptCompiler {
-  public static inject = tokens(commonTokens.logger, commonTokens.options);
+  public static inject = tokens(
+    commonTokens.logger,
+    commonTokens.options,
+    pluginTokens.typescriptModule,
+  );
 
   private readonly tsconfigFile: string;
   private readonly files = new Map<string, string>();
@@ -27,13 +32,15 @@ export class NativeTypescriptCompiler {
   constructor(
     private readonly log: Logger,
     options: StrykerOptions,
+    private readonly typescriptModule: TypescriptModule,
   ) {
     this.tsconfigFile = toPosixFileName(path.resolve(options.tsconfigFile));
   }
 
   public async init(): Promise<string> {
     this.guardTSConfigFileExists();
-    const { sync, createFileSystemLayer } = await loadTypescriptNative();
+    const { sync, createFileSystemLayer } =
+      await this.typescriptModule.loadNative();
     this.log.debug(
       'Starting the native TypeScript compiler on project "%s"',
       this.tsconfigFile,
