@@ -112,6 +112,19 @@ For example, you can add the Stryker disable comment (`// Stryker disable all`) 
  }
 ```
 
+## File-scoped fixture coverage
+
+A file-scoped fixture can be initialized lazily by the first test that requests it. If the fixture calls mutated code during setup, Stryker can attribute that execution to the first test only. A later test that would detect the mutant may then be skipped, and the mutant reported as `Survived` ([#6370](https://github.com/stryker-mutator/stryker-js/issues/6370)).
+
+If the fixture can be initialized before the tests, request it in a [suite-level hook on the extended test](https://vitest.dev/guide/test-context#suite-level-hooks) (Vitest 4.1+):
+
+```javascript
+const test = base.extend('ledger', { scope: 'file' }, () => makeLedger(3));
+test.beforeAll(({ ledger }) => void ledger);
+```
+
+Destructuring `ledger` initializes the same shared fixture before any individual test runs. Stryker records mutations executed by that setup as static, so it does not restrict them to the first test. Leave [`ignoreStatic`](./configuration.md#ignorestatic-boolean) off to test them; turning it on would ignore those mutants instead. If the fixture must be lazy and is cheap to rebuild, a test-scoped fixture is another option.
+
 ## Limitations
 
 The vitest runner has the following limitations:
