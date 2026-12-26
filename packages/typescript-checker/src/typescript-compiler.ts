@@ -1,6 +1,6 @@
 import path from 'path';
 
-import ts from 'typescript';
+import type ts from 'typescript';
 import { propertyPath, Task } from '@stryker-mutator/util';
 import { Mutant, StrykerOptions } from '@stryker-mutator/api/core';
 import { Logger } from '@stryker-mutator/api/logging';
@@ -10,7 +10,6 @@ import { HybridFileSystem } from './fs/index.js';
 import {
   determineBuildModeEnabled,
   getSourceMappingURL,
-  guardTSVersion,
   overrideOptions,
   retrieveReferencedProjects,
   toPosixFileName,
@@ -43,6 +42,7 @@ export class TypescriptCompiler
     commonTokens.logger,
     commonTokens.options,
     pluginTokens.fs,
+    pluginTokens.typescript,
   );
 
   private readonly allTSConfigFiles: Set<string>;
@@ -57,15 +57,16 @@ export class TypescriptCompiler
     private readonly log: Logger,
     private readonly options: StrykerOptions,
     private readonly fs: HybridFileSystem,
+    private readonly ts: typeof import('typescript'),
   ) {
     this.tsconfigFile = toPosixFileName(this.options.tsconfigFile);
     this.allTSConfigFiles = new Set([path.resolve(this.tsconfigFile)]);
   }
 
   public async init(): Promise<ts.Diagnostic[]> {
-    guardTSVersion();
     this.guardTSConfigFileExists();
-    const buildModeEnabled = determineBuildModeEnabled(this.tsconfigFile);
+    const { ts } = this;
+    const buildModeEnabled = determineBuildModeEnabled(ts, this.tsconfigFile);
 
     const host = ts.createSolutionBuilderWithWatchHost(
       {
@@ -280,11 +281,12 @@ export class TypescriptCompiler
     content: string,
     buildModeEnabled: boolean,
   ) {
-    const parsedConfig = ts.parseConfigFileTextToJson(fileName, content);
+    const parsedConfig = this.ts.parseConfigFileTextToJson(fileName, content);
     if (parsedConfig.error) {
       return content; // let the ts compiler deal with this error
     } else {
       for (const referencedProject of retrieveReferencedProjects(
+        this.ts,
         parsedConfig,
         path.dirname(fileName),
       )) {
@@ -295,7 +297,7 @@ export class TypescriptCompiler
   }
 
   private guardTSConfigFileExists() {
-    if (!ts.sys.fileExists(this.tsconfigFile)) {
+    if (!this.ts.sys.fileExists(this.tsconfigFile)) {
       throw new Error(
         `The tsconfig file does not exist at: "${path.resolve(
           this.tsconfigFile,

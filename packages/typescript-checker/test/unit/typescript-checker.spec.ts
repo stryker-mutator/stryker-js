@@ -30,13 +30,14 @@ describe(TypescriptChecker.name, () => {
     options =
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions;
     options.typescriptChecker = {
+      typescriptModule: 'typescript',
       prioritizePerformanceOverAccuracy: true,
-      experimentalNativePreview: false,
     };
     compilerMock = sinon.createStubInstance(TypescriptCompiler);
     sinon.stub(compilerMock, 'nodes').get(() => nodes);
     sut = testInjector.injector
       .provideValue(pluginTokens.tsCompiler, compilerMock)
+      .provideValue(pluginTokens.typescript, ts)
       .injectClass(TypescriptChecker);
   });
 

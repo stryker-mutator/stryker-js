@@ -11,15 +11,16 @@
       "type": "object",
       "default": {},
       "properties": {
+        "typescriptModule": {
+          "description": "Name of the TypeScript package or npm alias to load from the project running Stryker.",
+          "type": "string",
+          "minLength": 1,
+          "default": "typescript"
+        },
         "prioritizePerformanceOverAccuracy": {
-          "description": "Configures the performance of the TypescriptChecker. Setting this to false results in a slower, but more accurate result.",
+          "description": "Trade accuracy for speed when grouping mutants with TypeScript 6 or earlier. The native checker always checks one mutant at a time.",
           "type": "boolean",
           "default": true
-        },
-        "experimentalNativePreview": {
-          "description": "Enable experimental support for type checking with the native TypeScript compiler preview (TypeScript 7). Requires TypeScript 7 to be installed under the \"@typescript/native\" alias: `npm install --save-dev @typescript/native@npm:typescript@latest`. Note: project references (--build mode) are not supported (yet) in this mode and mutants are always checked one-by-one (the \"prioritizePerformanceOverAccuracy\" option is ignored).",
-          "type": "boolean",
-          "default": false
         }
       }
     }

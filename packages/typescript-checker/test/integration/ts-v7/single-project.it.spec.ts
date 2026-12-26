@@ -13,7 +13,7 @@ import { CheckResult, CheckStatus } from '@stryker-mutator/api/check';
 
 import { createTypescriptChecker } from '../../../src/index.js';
 import { NativeTypescriptChecker } from '../../../src/ts-native/native-typescript-checker.js';
-import { TypescriptCheckerOptionsWithStrykerOptions } from '../../../src/typescript-checker-options-with-stryker-options.js';
+import type { TypescriptCheckerOptionsWithStrykerOptions } from '../../../src/typescript-checker-options-with-stryker-options.js';
 
 const resolveTestResource = path.resolve.bind(
   path,
@@ -26,15 +26,15 @@ const resolveTestResource = path.resolve.bind(
   'single-project',
 );
 
-describe('Typescript checker (native preview) on a single project', () => {
+describe('Typescript checker (native) on a single project', () => {
   let sut: NativeTypescriptChecker;
 
   beforeEach(() => {
     (
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
+      typescriptModule: '@typescript/native',
       prioritizePerformanceOverAccuracy: true,
-      experimentalNativePreview: true,
     };
     testInjector.options.tsconfigFile = resolveTestResource('tsconfig.json');
     sut = testInjector.injector.injectFunction(
@@ -116,6 +116,64 @@ describe('Typescript checker (native preview) on a single project', () => {
     ]);
     assertions.expectCompileError(actual['42']);
     expect(actual['42'].reason).has.string('todo.spec.ts(4,7): error TS2322');
+  });
+
+  it('should detect errors across a re-export when only the consumer is a root file', async () => {
+    testInjector.options.tsconfigFile = resolveTestResource(
+      '..',
+      'imported-project',
+      'tsconfig.json',
+    );
+    const entryChecker = testInjector.injector.injectFunction(
+      createTypescriptChecker,
+    ) as NativeTypescriptChecker;
+    try {
+      await entryChecker.init();
+      const result = await entryChecker.check([
+        createMutant('todo.ts', 'return totalCount;', '', 'imported'),
+      ]);
+      assertions.expectCompileError(result.imported);
+      expect(result.imported.reason).has.string(
+        'consumer.ts(3,14): error TS2322',
+      );
+    } finally {
+      entryChecker.dispose();
+    }
+  });
+
+  it('should isolate successive replacements of the same return statement', async () => {
+    const replaceReturn = (replacement: string, id: string) =>
+      createMutant('todo.ts', 'return totalCount;', replacement, id);
+
+    const result = await sut.check([
+      replaceReturn('return "changed";', 'callerError'),
+      replaceReturn('return 0;', 'valid'),
+      replaceReturn('return (\n      missing\n    );', 'localError'),
+    ]);
+
+    assertions.expectCompileError(result.callerError);
+    expect(result.callerError.reason).has.string(
+      'todo.spec.ts(4,7): error TS2322',
+    );
+    expect(result.valid.status).eq(CheckStatus.Passed);
+    assertions.expectCompileError(result.localError);
+    expect(result.localError.reason).has.string('todo.ts(21,7): error TS2304');
+    expect(fs.readFileSync(resolveTestResource('src', 'todo.ts'), 'utf8')).eq(
+      fileContents['todo.ts'],
+    );
+  });
+
+  it('should locate errors after a CRLF and a non-BMP character in a replacement', async () => {
+    const result = await sut.check([
+      createMutant(
+        'todo.ts',
+        'return totalCount;',
+        'return (\r\n  /* 🚀 */ missing);',
+        'unicode',
+      ),
+    ]);
+    assertions.expectCompileError(result.unicode);
+    expect(result.unicode.reason).has.string('todo.ts(21,12): error TS2304');
   });
 
   it('should be able to validate a mutant after a mutant in a different file resulted in a transpile error', async () => {

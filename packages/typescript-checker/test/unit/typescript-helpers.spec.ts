@@ -8,7 +8,6 @@ import {
   determineBuildModeEnabled,
   overrideOptions,
   retrieveReferencedProjects,
-  guardTSVersion,
   getSourceMappingURL,
 } from '../../src/tsconfig-helpers.js';
 
@@ -21,20 +20,20 @@ describe('typescript-helpers', () => {
     });
 
     it('should throw an error if the tsconfig file could not be found', () => {
-      expect(() => determineBuildModeEnabled('tsconfig.json')).throws(
+      expect(() => determineBuildModeEnabled(ts, 'tsconfig.json')).throws(
         'File "tsconfig.json" not found',
       );
     });
 
     it('should return true if the tsconfig file has references', () => {
       readFileStub.returns('{ "references": [] }');
-      expect(determineBuildModeEnabled('foo.json')).true;
+      expect(determineBuildModeEnabled(ts, 'foo.json')).true;
       expect(readFileStub).calledWith('foo.json');
     });
 
     it('should return true if the tsconfig file has no references', () => {
       readFileStub.returns('{ "compilerOptions": {} }');
-      expect(determineBuildModeEnabled('foo.json')).false;
+      expect(determineBuildModeEnabled(ts, 'foo.json')).false;
     });
   });
 
@@ -215,13 +214,14 @@ describe('typescript-helpers', () => {
   describe(retrieveReferencedProjects.name, () => {
     it('should result in an empty array when references are missing', () => {
       expect(
-        retrieveReferencedProjects({ config: { compilerOptions: {} } }, ''),
+        retrieveReferencedProjects(ts, { config: { compilerOptions: {} } }, ''),
       ).deep.eq([]);
     });
 
     it('should retrieve referenced projects', () => {
       expect(
         retrieveReferencedProjects(
+          ts,
           { config: { references: [{ path: 'some.json' }] } },
           process.cwd(),
         ),
@@ -231,32 +231,11 @@ describe('typescript-helpers', () => {
     it('should resolve from given dirname', () => {
       expect(
         retrieveReferencedProjects(
+          ts,
           { config: { references: [{ path: 'some.json' }] } },
           'a/b',
         ),
       ).deep.eq([path.resolve('a', 'b', 'some.json')]);
-    });
-  });
-
-  describe(guardTSVersion.name, () => {
-    it('should throw if typescript@3.5.0', () => {
-      expect(guardTSVersion.bind(undefined, '3.5.0')).throws(
-        '@stryker-mutator/typescript-checker only supports typescript@3.6 or higher. Found typescript@3.5.0',
-      );
-    });
-    it('should throw if typescript@3.5.0-beta', () => {
-      expect(guardTSVersion.bind(undefined, '3.5.0-beta')).throws(
-        '@stryker-mutator/typescript-checker only supports typescript@3.6 or higher. Found typescript@3.5.0-beta',
-      );
-    });
-    it('should not throw if typescript@3.6.0', () => {
-      expect(guardTSVersion.bind(undefined, '3.6.0')).not.throws();
-    });
-    it('should not throw if typescript@4.0.0', () => {
-      expect(guardTSVersion.bind(undefined, '4.0.0')).not.throws();
-    });
-    it('should not throw if typescript@5.4.0-beta', () => {
-      expect(guardTSVersion.bind(undefined, '5.4.0-beta')).not.throws();
     });
   });
 

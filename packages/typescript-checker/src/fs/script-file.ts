@@ -1,10 +1,11 @@
-import ts from 'typescript';
+import type ts from 'typescript';
 import { Mutant, Position } from '@stryker-mutator/api/core';
 
 export class ScriptFile {
   private readonly originalContent: string;
   private sourceFile: ts.SourceFile | undefined;
   constructor(
+    private readonly ts: typeof import('typescript'),
     public content: string,
     public fileName: string,
     public modifiedTime = new Date(),
@@ -30,10 +31,10 @@ export class ScriptFile {
 
   private getOffset(pos: Position): number {
     if (!this.sourceFile) {
-      this.sourceFile = ts.createSourceFile(
+      this.sourceFile = this.ts.createSourceFile(
         this.fileName,
         this.content,
-        ts.ScriptTarget.Latest,
+        this.ts.ScriptTarget.Latest,
         false,
         undefined,
       );
@@ -57,6 +58,6 @@ export class ScriptFile {
 
   private touch(): void {
     this.modifiedTime = new Date();
-    this.watcher?.(this.fileName, ts.FileWatcherEventKind.Changed);
+    this.watcher?.(this.fileName, this.ts.FileWatcherEventKind.Changed);
   }
 }

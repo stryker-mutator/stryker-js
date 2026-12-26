@@ -11,13 +11,13 @@ This plugin enables type checking on mutants, so you won't have to waste time on
 👽 Type check each mutant. Invalid mutants will be marked as `CompileError` in your Stryker report.<br />
 🧒 Easy to setup, only your `tsconfig.json` file is needed.<br />
 🔢 Type check is done in-memory, no side effects on disk.<br />
-🎁 Support for both single typescript projects as well as projects with project references (`--build` mode).
+🎁 Check single projects with either checker, or use the classic checker for project references (`--build` mode).
 
 ## Install
 
 First, install Stryker itself (you can follow the [getting started](./getting-started.md))
 
-Next, install this package:
+Install the checker alongside the TypeScript compiler used by your project.
 
 ```bash
 npm install --save-dev @stryker-mutator/typescript-checker
@@ -25,23 +25,52 @@ npm install --save-dev @stryker-mutator/typescript-checker
 
 ## Configuring
 
-You can configure the typescript checker in the `stryker.config.json` (or `stryker.config.js`) file.
+Enable the checker in `stryker.config.json`. Stryker selects the implementation from the version of TypeScript installed in your project.
+
+```json
+{
+  "checkers": ["typescript"]
+}
+```
+
+| Installed TypeScript | Behavior |
+| --- | --- |
+| 3.6 through 6.x | Uses the classic checker, including support for project references. |
+| 7.0.x | Unsupported. Upgrade to TypeScript 7.1 or later. |
+| 7.1 and later | Uses the native compiler API for a single project. |
+
+### Migrating from the native preview
+
+Remove `typescriptChecker.experimentalNativePreview` from your configuration.
+If TypeScript 7.1 or later is installed as `typescript`, no other change is needed. If you installed it under an alias, set `typescriptChecker.typescriptModule` to that alias.
+
+### `typescriptChecker.typescriptModule` [`string`]
+
+Default: `'typescript'`
+
+Stryker resolves this package from the directory where you run Stryker. The selected package supplies both the version and the compiler API.
+
+For example, if other tools still need TypeScript 6 as `typescript`, install TypeScript 7.1 alongside it with `npm install --save-dev @typescript/native@npm:typescript@7.1.2`. Then select the alias in your Stryker configuration.
 
 ```json
 {
   "checkers": ["typescript"],
-  "tsconfigFile": "tsconfig.json",
   "typescriptChecker": {
-    "prioritizePerformanceOverAccuracy": true
+    "typescriptModule": "@typescript/native"
   }
 }
 ```
+
+You can also select a classic compiler by its package name. If Stryker cannot load the configured package, the run fails.
+
+The native checker checks one mutant at a time to identify changes that cause errors in other files.
+It ignores `prioritizePerformanceOverAccuracy`. For projects with references, use TypeScript 6 or point `tsconfigFile` at an individual project without references.
 
 ### `tsconfigFile` [`string`]
 
 Default: `'tsconfig.json'`
 
-The path to your [tsconfig](https://www.typescriptlang.org/docs/handbook/tsconfig-json.html). Project references _are supported_, `--build` mode will be enabled automatically when references are found in your tsconfig.json file.
+The path to your [tsconfig](https://www.typescriptlang.org/docs/handbook/tsconfig-json.html). The classic checker enables `--build` mode automatically when it finds project references in your tsconfig.json file.
 
 _Note: the following compiler options are always overridden by @stryker-mutator/typescript-checker to avoid false positives. See [issue 391](https://github.com/stryker-mutator/stryker-js/issues/391#issue-259829320) for more information on this_
 
@@ -59,7 +88,8 @@ _Note: the following compiler options are always overridden by @stryker-mutator/
 
 Default: `true`
 
-Sets the performance strategy for the typescript-checker. Defaults to `true` which the fastest strategy with the consequence of losing some accuracy. The accuracy that is lost comes down to having mutants with a status other than `CompileError` while they should have this status. This result in a report that may not be 100% accurate. Setting this option to `false` results in an accurate report but may take (way) longer.
+The classic checker can check multiple mutants together to improve speed. Grouping can leave some compiler errors undetected.
+Set this option to `false` to check mutants individually for greater accuracy.
 
 ## Peer dependencies
 

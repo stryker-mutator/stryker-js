@@ -23,8 +23,8 @@ describe('Typescript checker errors', () => {
     (
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
+      typescriptModule: 'typescript',
       prioritizePerformanceOverAccuracy: true,
-      experimentalNativePreview: false,
     };
     testInjector.options.tsconfigFile = resolveTestResource(
       'compile-error',
@@ -40,8 +40,8 @@ describe('Typescript checker errors', () => {
     (
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
+      typescriptModule: 'typescript',
       prioritizePerformanceOverAccuracy: true,
-      experimentalNativePreview: false,
     };
     testInjector.options.tsconfigFile = resolveTestResource(
       'invalid-tsconfig',
@@ -57,8 +57,8 @@ describe('Typescript checker errors', () => {
     (
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
     ).typescriptChecker = {
+      typescriptModule: 'typescript',
       prioritizePerformanceOverAccuracy: true,
-      experimentalNativePreview: false,
     };
     testInjector.options.tsconfigFile = resolveTestResource(
       'empty-dir',
