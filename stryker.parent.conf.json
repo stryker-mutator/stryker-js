@@ -11,6 +11,9 @@
   "checkers": ["typescript"],
   "dashboard": {},
   "buildCommand": "tsc -b",
+  "typescriptChecker": {
+    "typescriptModule": "@typescript/native"
+  },
   "disableTypeChecks": "{test,src,lib}/**/*.{js,ts,jsx,tsx,html,vue,cts,mts}",
   "mochaOptions": {
     "spec": ["dist/test/unit/**/*.js"]
