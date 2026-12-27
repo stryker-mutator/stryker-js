@@ -65,6 +65,7 @@ export class DryRunExecutor {
     coreTokens.concurrencyTokenProvider,
     coreTokens.sandbox,
     coreTokens.reporter,
+    coreTokens.checkerPool,
   );
 
   constructor(
@@ -75,6 +76,7 @@ export class DryRunExecutor {
     private readonly concurrencyTokenProvider: I<ConcurrencyTokenProvider>,
     private readonly sandbox: I<Sandbox>,
     private readonly reporter: StrictReporter,
+    private readonly checkerPool: I<Pool<I<CheckerFacade>>>,
   ) {}
 
   public async execute(): Promise<Injector<MutationTestContext>> {
@@ -101,6 +103,7 @@ export class DryRunExecutor {
         'No tests were executed. Stryker will exit prematurely. Please check your configuration.',
       );
     }
+    await this.checkerPool.init();
 
     return testRunnerInjector
       .provideValue(coreTokens.timeOverheadMS, timing.overhead)

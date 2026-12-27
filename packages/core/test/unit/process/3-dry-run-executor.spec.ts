@@ -5,6 +5,7 @@ import {
   assertions,
   factory,
   testInjector,
+  tick,
 } from '@stryker-mutator/test-helpers';
 import sinon from 'sinon';
 import {
@@ -17,20 +18,24 @@ import {
 } from '@stryker-mutator/api/test-runner';
 import { expect } from 'chai';
 import { Observable, mergeMap } from 'rxjs';
-import { I } from '@stryker-mutator/util';
+import { I, Task } from '@stryker-mutator/util';
 
 import { Timer } from '../../../src/utils/timer.js';
 import {
   DryRunExecutor,
   MutationTestContext,
 } from '../../../src/process/index.js';
+import { CheckerFacade } from '../../../src/checker/index.js';
 import { coreTokens } from '../../../src/di/index.js';
 import { ConfigError } from '../../../src/errors.js';
 import {
   ConcurrencyTokenProvider,
   Pool,
 } from '../../../src/concurrent/index.js';
-import { createTestRunnerPoolMock } from '../../helpers/producers.js';
+import {
+  createCheckerPoolMock,
+  createTestRunnerPoolMock,
+} from '../../helpers/producers.js';
 import { Sandbox } from '../../../src/sandbox/index.js';
 import { Project } from '../../../src/fs/index.js';
 import { StrictReporter } from '../../../src/reporters/strict-reporter.js';
@@ -39,6 +44,7 @@ import { FileSystemTestDouble } from '../../helpers/file-system-test-double.js';
 describe(DryRunExecutor.name, () => {
   let injectorMock: sinon.SinonStubbedInstance<Injector<MutationTestContext>>;
   let testRunnerPoolMock: sinon.SinonStubbedInstance<I<Pool<TestRunner>>>;
+  let checkerPoolMock: sinon.SinonStubbedInstance<I<Pool<I<CheckerFacade>>>>;
   let testRunnerCapabilities: TestRunnerCapabilities;
   let sut: DryRunExecutor;
   let timerMock: sinon.SinonStubbedInstance<Timer>;
@@ -54,6 +60,7 @@ describe(DryRunExecutor.name, () => {
     testRunnerCapabilities = factory.testRunnerCapabilities();
     testRunnerMock = factory.testRunner();
     testRunnerMock.capabilities.resolves(testRunnerCapabilities);
+    checkerPoolMock = createCheckerPoolMock();
     testRunnerPoolMock = createTestRunnerPoolMock();
     (
       testRunnerPoolMock.schedule as sinon.SinonStub<
@@ -89,6 +96,7 @@ describe(DryRunExecutor.name, () => {
       concurrencyTokenProviderMock,
       sandbox,
       reporterStub,
+      checkerPoolMock,
     );
   });
 
@@ -378,6 +386,33 @@ describe(DryRunExecutor.name, () => {
         );
       });
     });
+    describe('with checkers', () => {
+      beforeEach(() => {
+        runResult.tests.push(factory.successTestResult());
+      });
+
+      it('should wait for the checkers to initialize', async () => {
+        const initTask = new Task();
+        checkerPoolMock.init.returns(initTask.promise);
+
+        const onGoingExecute = sut.execute();
+        await tick(5);
+        expect(reporterStub.onDryRunCompleted).called;
+        expect(injectorMock.provideValue).not.calledWith(
+          coreTokens.dryRunResult,
+        );
+
+        initTask.resolve();
+        await onGoingExecute;
+        expect(injectorMock.provideValue).calledWith(coreTokens.dryRunResult);
+      });
+
+      it('should reject when a checker fails to initialize', async () => {
+        const expectedError = new Error('type errors');
+        checkerPoolMock.init.rejects(expectedError);
+        await expect(sut.execute()).rejectedWith(expectedError);
+      });
+    });
     describe('with failed tests', () => {
       beforeEach(() => {
         runResult.tests.push(
@@ -399,6 +434,11 @@ describe(DryRunExecutor.name, () => {
         expect(testInjector.logger.error).calledWith(
           `One or more tests failed in the initial test run:${EOL}\tfoo is bar${EOL}\t\tfoo was baz${EOL}\tbar is baz${EOL}\t\tbar was qux`,
         );
+      });
+
+      it('should not wait for the checkers to initialize', async () => {
+        await expect(sut.execute()).rejected;
+        expect(checkerPoolMock.init).not.called;
       });
 
       it('should reject with correct message', async () => {
