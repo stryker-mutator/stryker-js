@@ -51,6 +51,7 @@ const diffMatchPatch = new DiffMatchPatch();
  *   - The culprit test wasn't changed
  * - If the mutant survived:
  *   - No test was added
+ *   - The mutant didn't become static
  *
  * It uses google's "diff-match-patch" project to calculate the new locations for tests and mutants, see link.
  * @link https://github.com/google/diff-match-patch
@@ -409,6 +410,15 @@ export class IncrementalDiffer {
       }
       if (oldMutant.status === 'Ignored') {
         // Was previously ignored, but not anymore, we need to run it now
+        return false;
+      }
+      if (
+        oldMutant.status !== 'Killed' &&
+        !oldMutant.static &&
+        testCoverage.hasStaticCoverage(mutant.id)
+      ) {
+        // The mutant became static (or hybrid): its code now also runs when a module is loaded.
+        // Static coverage doesn't name tests, so the test diff below can't see the tests that now reach it.
         return false;
       }
 
