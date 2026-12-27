@@ -1022,6 +1022,49 @@ describe(IncrementalDiffer.name, () => {
     });
   });
 
+  describe('static coverage changes', () => {
+    function withStaticCoverageNow(
+      mutantState: MutantStatus,
+      { hybrid = false, wasStatic = false } = {},
+    ) {
+      const scenario = new ScenarioBuilder().withMathProjectExample({
+        mutantState,
+        isStatic: !hybrid,
+      });
+      scenario.testCoverage.staticCoverage[scenario.mutantId] = true;
+      const oldMutant = scenario.incrementalFiles[srcAdd].mutants[0];
+      oldMutant.static = wasStatic;
+      oldMutant.coveredBy =
+        mutantState === 'NoCoverage' ? [] : [scenario.oldSpecId];
+      oldMutant.killedBy = [];
+      return scenario;
+    }
+
+    it('should not reuse a "Survived" state when the mutant became static', () => {
+      const actualDiff = withStaticCoverageNow('Survived').act();
+      expect(actualDiff[0].status).undefined;
+    });
+
+    it('should not reuse a "Survived" state when the mutant became hybrid', () => {
+      const actualDiff = withStaticCoverageNow('Survived', {
+        hybrid: true,
+      }).act();
+      expect(actualDiff[0].status).undefined;
+    });
+
+    it('should not reuse a "NoCoverage" state when the mutant became static', () => {
+      const actualDiff = withStaticCoverageNow('NoCoverage').act();
+      expect(actualDiff[0].status).undefined;
+    });
+
+    it('should reuse a "Survived" state when the mutant was already static', () => {
+      const actualDiff = withStaticCoverageNow('Survived', {
+        wasStatic: true,
+      }).act();
+      expect(actualDiff[0].status).eq('Survived');
+    });
+  });
+
   describe('with history', () => {
     it('should keep historic mutants in other files', () => {
       const scenario = new ScenarioBuilder()
