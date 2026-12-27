@@ -109,7 +109,7 @@ export class MutantTestPlanner {
           netTime,
           coveredBy,
           isStatic,
-          testFilter: coveredBy,
+          testFilter: toTestIds(orderForBail(tests, mutant.fileName)),
         });
       } else if (this.options.ignoreStatic) {
         // Static (w/o perTest coverage) and ignoreStatic is on -> Ignore.
@@ -335,6 +335,36 @@ function calculateTotalTime(testResults: Iterable<TestResult>): number {
     total += test.timeSpentMs;
   }
   return total;
+}
+
+/**
+ * Orders tests per test file, so that a test runner that bails is likely to kill the mutant early.
+ * Test files that share the longest path with the mutated file go first, then the fastest test files.
+ */
+function orderForBail(
+  tests: Iterable<TestResult>,
+  mutatedFileName: string,
+): TestResult[] {
+  return [...Map.groupBy(tests, ({ fileName = '' }) => fileName)]
+    .map(([fileName, testsInFile]) => ({
+      testsInFile,
+      sharedPathLength: sharedPrefixLength(fileName, mutatedFileName),
+      timeSpentMs: calculateTotalTime(testsInFile),
+    }))
+    .sort(
+      (a, b) =>
+        b.sharedPathLength - a.sharedPathLength ||
+        a.timeSpentMs - b.timeSpentMs,
+    )
+    .flatMap(({ testsInFile }) => testsInFile);
+}
+
+function sharedPrefixLength(a: string, b: string): number {
+  let length = 0;
+  while (length < a.length && a[length] === b[length]) {
+    length++;
+  }
+  return length;
 }
 
 function toTestIds(testResults: Iterable<TestResult>): string[] {

@@ -35,7 +35,12 @@ import {
   testFilesProvided,
 } from '@stryker-mutator/util';
 
-import { vitestWrapper, Vitest } from './vitest-wrapper.js';
+import {
+  vitestWrapper,
+  TestSequencer,
+  TestSpecification,
+  Vitest,
+} from './vitest-wrapper.js';
 import {
   VITEST_MODERN_TEST_NAME_SEPARATOR,
   VITEST_LEGACY_TEST_NAME_SEPARATOR,
@@ -78,6 +83,7 @@ export class VitestTestRunner implements TestRunner {
     'globalNamespace',
   ] as const;
   private ctx?: Vitest;
+  private filteredTestFiles: string[] = [];
   private readonly options: VitestRunnerOptionsWithStrykerOptions;
   private localSetupFile = path.resolve(
     `./stryker-setup-${process.env.STRYKER_MUTATOR_WORKER ?? 0}.js`,
@@ -230,11 +236,60 @@ export class VitestTestRunner implements TestRunner {
       ];
       project.config.browser.screenshotFailures = false;
     });
+    this.#sequenceByTestFilter();
     if (this.log.isDebugEnabled()) {
       this.log.debug(
         `vitest final config: ${JSON.stringify(this.ctx.config, null, 2)}`,
       );
     }
+  }
+
+  /**
+   * Run the test files of a mutant run in the order of the test filter.
+   * Test files that aren't in there keep the order of the configured sequencer.
+   * So do the test files of a project with more than one worker: vitest can lose the results
+   * when several of them fail at the same time, and this order makes that more likely.
+   * Only neighboring files of the same project are sorted, so the projects keep their order.
+   */
+  #sequenceByTestFilter() {
+    const { sequence } = this.ctx!.config;
+    const ConfiguredSequencer = sequence.sequencer;
+    // vitest < 2.1 doesn't provide a moduleId
+    const rankOf = (file: TestSpecification) => {
+      const rank = hasMultipleWorkers(file, this.ctx!.config)
+        ? -1
+        : this.filteredTestFiles.indexOf(
+            normalizeFileName(
+              path.relative(process.cwd(), file.moduleId ?? ''),
+            ),
+          );
+      return rank === -1 ? this.filteredTestFiles.length : rank;
+    };
+    sequence.sequencer = class implements TestSequencer {
+      private readonly sequencer: TestSequencer;
+
+      constructor(ctx: Vitest) {
+        this.sequencer = new ConfiguredSequencer(ctx);
+      }
+
+      public shard(files: TestSpecification[]) {
+        return this.sequencer.shard(files);
+      }
+
+      public async sort(files: TestSpecification[]) {
+        const sorted = await this.sequencer.sort(files);
+        let block = 0;
+        const blocks = new Map(
+          sorted.map((file, i) => [
+            file,
+            i > 0 && file.project !== sorted[i - 1].project ? ++block : block,
+          ]),
+        );
+        return sorted.sort(
+          (a, b) => blocks.get(a)! - blocks.get(b)! || rankOf(a) - rankOf(b),
+        );
+      }
+    };
   }
 
   public async dryRun(options: DryRunOptions): Promise<DryRunResult> {
@@ -293,6 +348,7 @@ export class VitestTestRunner implements TestRunner {
       this.options.vitest.related && relatedFiles
         ? relatedFiles.map(normalizeFileName)
         : undefined;
+    this.filteredTestFiles = [];
     let testFilesToRun: string[] | undefined = explicitTestFiles;
     if (testIds.length > 0) {
       const parsedTests = testIds.map(fromTestId);
@@ -304,6 +360,7 @@ export class VitestTestRunner implements TestRunner {
         .join('|');
       const regex = new RegExp(`(?:${regexTestNameFilter})\\s*$`);
       testFilesToRun = parsedTests.map(({ file }) => file);
+      this.filteredTestFiles = [...new Set(testFilesToRun)];
       this.ctx!.projects.forEach((project) => {
         project.config.testNamePattern = regex;
       });
@@ -433,6 +490,34 @@ export class VitestTestRunner implements TestRunner {
     });
     await this.ctx?.close();
   }
+}
+
+/**
+ * The pool options of vitest < 4
+ */
+interface LegacyPoolOptions {
+  poolOptions?: Record<string, { maxThreads?: number; maxForks?: number }>;
+}
+
+function hasMultipleWorkers(
+  { project, pool }: TestSpecification,
+  rootConfig: Vitest['config'],
+): boolean {
+  if (!project) {
+    return false;
+  }
+  const { browser, maxWorkers } = project.config;
+  if (semver.lt(vitestWrapper.version, '4.0.0') && !browser.enabled) {
+    // vitest < 4 uses the limit that the root config has for the pool, and ignores the project config
+    const { maxThreads, maxForks } =
+      (rootConfig as LegacyPoolOptions).poolOptions?.[pool] ?? {};
+    return (maxThreads ?? maxForks ?? rootConfig.maxWorkers) !== 1;
+  }
+  // vitest 4 doesn't use the root `maxWorkers` for a browser project
+  if (browser.enabled && !maxWorkers) {
+    return true;
+  }
+  return (maxWorkers || rootConfig.maxWorkers || 1) > 1;
 }
 
 export const vitestTestRunnerFactory = createVitestTestRunnerFactory();
