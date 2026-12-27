@@ -5,7 +5,7 @@
       "type": "node",
       "request": "launch",
       "name": "☸ Unit tests",
-      "program": "${workspaceRoot}/../../node_modules/mocha/bin/_mocha",
+      "program": "${workspaceRoot}/../../node_modules/mocha/bin/mocha",
       "args": ["--no-timeout", "${workspaceRoot}/dist/test/unit/**/*.js"],
       "cwd": "${workspaceFolder}",
       "internalConsoleOptions": "openOnSessionStart",
@@ -16,7 +16,7 @@
       "type": "node",
       "request": "launch",
       "name": "☸ Integration tests",
-      "program": "${workspaceRoot}/../../node_modules/mocha/bin/_mocha",
+      "program": "${workspaceRoot}/../../node_modules/mocha/bin/mocha",
       "cwd": "${workspaceFolder}",
       "args": [
         "--no-timeout",
