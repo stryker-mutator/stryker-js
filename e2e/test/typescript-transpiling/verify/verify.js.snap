@@ -1,27 +1,6 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
-exports[`Verify stryker has ran correctly should report correct score - native preview 1`] = `
-Object {
-  "compileErrors": 13,
-  "ignored": 0,
-  "killed": 41,
-  "mutationScore": 73.21428571428571,
-  "mutationScoreBasedOnCoveredCode": 91.11111111111111,
-  "noCoverage": 11,
-  "pending": 0,
-  "runtimeErrors": 0,
-  "survived": 4,
-  "timeout": 0,
-  "totalCovered": 45,
-  "totalDetected": 41,
-  "totalInvalid": 13,
-  "totalMutants": 69,
-  "totalUndetected": 15,
-  "totalValid": 56,
-}
-`;
-
-exports[`Verify stryker has ran correctly should report correct score 1`] = `
+exports[`TypeScript checker selection should report the expected mutation score 1`] = `
 Object {
   "compileErrors": 13,
   "ignored": 0,

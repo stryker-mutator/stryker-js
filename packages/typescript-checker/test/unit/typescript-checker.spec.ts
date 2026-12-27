@@ -7,7 +7,7 @@ import { CheckStatus, type CheckResult } from '@stryker-mutator/api/check';
 
 import { TypescriptChecker } from '../../src/typescript-checker.js';
 import type { TypescriptCheckerOptionsWithStrykerOptions } from '../../src/typescript-checker-options-with-stryker-options.js';
-import { TypescriptCompiler } from '../../src/typescript-compiler.js';
+import { TypescriptCompiler } from '../../src/ts-classic/typescript-compiler.js';
 import { TSFileNode } from '../../src/grouping/ts-file-node.js';
 import * as pluginTokens from '../../src/plugin-tokens.js';
 import { createTSDiagnostic } from '../helpers.js';
@@ -30,13 +30,14 @@ describe(TypescriptChecker.name, () => {
     options =
       testInjector.options as TypescriptCheckerOptionsWithStrykerOptions;
     options.typescriptChecker = {
+      typescriptModule: 'typescript',
       prioritizePerformanceOverAccuracy: true,
-      experimentalNativePreview: false,
     };
     compilerMock = sinon.createStubInstance(TypescriptCompiler);
     sinon.stub(compilerMock, 'nodes').get(() => nodes);
     sut = testInjector.injector
       .provideValue(pluginTokens.tsCompiler, compilerMock)
+      .provideValue(pluginTokens.typescript, ts)
       .injectClass(TypescriptChecker);
   });
 

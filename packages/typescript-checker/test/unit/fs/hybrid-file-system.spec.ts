@@ -3,6 +3,7 @@ import ts from 'typescript';
 import { expect } from 'chai';
 import { testInjector } from '@stryker-mutator/test-helpers';
 
+import * as pluginTokens from '../../../src/plugin-tokens.js';
 import { HybridFileSystem } from '../../../src/fs/index.js';
 
 describe('fs', () => {
@@ -15,7 +16,9 @@ describe('fs', () => {
     let helper: Helper;
     beforeEach(() => {
       helper = new Helper();
-      sut = testInjector.injector.injectClass(HybridFileSystem);
+      sut = testInjector.injector
+        .provideValue(pluginTokens.typescript, ts)
+        .injectClass(HybridFileSystem);
     });
 
     describe(HybridFileSystem.prototype.writeFile.name, () => {
