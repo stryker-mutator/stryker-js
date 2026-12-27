@@ -85,7 +85,7 @@ describe('Running in an example project', () => {
     testInjector.logger.isDebugEnabled.returns(true);
     const expectedConfig: Partial<IConfiguration> = {
       format: [
-        new URL('../../src/stryker-formatter.cjs', import.meta.url).href,
+        [new URL('../../src/stryker-formatter.cjs', import.meta.url).href, ''],
       ],
       retry: 0,
       parallel: 0,
