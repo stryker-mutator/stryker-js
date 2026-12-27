@@ -18,6 +18,8 @@ const NATIVE_COMPILER_OPTIONS_OVERRIDES = Object.freeze({
   // not their declaration output. Otherwise initialization fails without build
   // output (TS6305), or errors that a mutant causes in a consumer go unnoticed.
   disableSourceOfProjectReferenceRedirect: false,
+  // Stryker already runs multiple checker workers according to concurrency.
+  singleThreaded: true,
 });
 
 /**

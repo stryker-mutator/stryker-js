@@ -6,6 +6,7 @@
     "composite": true,
     "declaration": true,
     "types": [],
+    "singleThreaded": false,
 
     // Should be overridden by the native checker, so that "app" reads the sources of "lib"
     "disableSourceOfProjectReferenceRedirect": true
