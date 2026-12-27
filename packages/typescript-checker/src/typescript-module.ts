@@ -24,14 +24,21 @@ export function getCompilerKind(
 }
 
 // The plugin can live outside the project, especially in pnpm's virtual store.
-// Bind resolution once per checker so both APIs use the project's installation.
+// Resolve from the tsconfig file, so the compiler belongs to the checked project
+// (even when Stryker runs from a monorepo root), and bind resolution once per
+// checker so both APIs use the same installation.
 export class TypescriptModule {
-  private readonly require = createRequire(path.resolve('package.json'));
+  private readonly require: NodeJS.Require;
   private readonly directory: string;
   private readonly version: string;
   public readonly kind: 'classic' | 'native';
 
-  constructor(private readonly name: string) {
+  constructor(
+    private readonly name: string,
+    tsconfigFile: string,
+  ) {
+    const tsconfigFileName = path.resolve(tsconfigFile);
+    this.require = createRequire(tsconfigFileName);
     const manifest = `${name}/package.json`;
     try {
       const file = this.require.resolve(manifest);
@@ -39,7 +46,7 @@ export class TypescriptModule {
       this.version = (this.require(file) as { version: string }).version;
     } catch (cause) {
       throw new Error(
-        `Could not load "${manifest}" from the project. Check typescriptChecker.typescriptModule.`,
+        `Could not load "${manifest}" from "${path.dirname(tsconfigFileName)}" (the directory of the tsconfig file). Check typescriptChecker.typescriptModule.`,
         { cause },
       );
     }

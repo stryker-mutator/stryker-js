@@ -7,7 +7,7 @@ import { CheckStatus, type CheckResult } from '@stryker-mutator/api/check';
 
 import { TypescriptChecker } from '../../src/typescript-checker.js';
 import type { TypescriptCheckerOptionsWithStrykerOptions } from '../../src/typescript-checker-options-with-stryker-options.js';
-import { TypescriptCompiler } from '../../src/typescript-compiler.js';
+import { TypescriptCompiler } from '../../src/ts-classic/typescript-compiler.js';
 import { TSFileNode } from '../../src/grouping/ts-file-node.js';
 import * as pluginTokens from '../../src/plugin-tokens.js';
 import { createTSDiagnostic } from '../helpers.js';

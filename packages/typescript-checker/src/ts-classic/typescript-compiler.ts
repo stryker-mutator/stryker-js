@@ -6,16 +6,16 @@ import { Mutant, StrykerOptions } from '@stryker-mutator/api/core';
 import { Logger } from '@stryker-mutator/api/logging';
 import { tokens, commonTokens } from '@stryker-mutator/api/plugin';
 
-import { HybridFileSystem } from './fs/index.js';
+import { HybridFileSystem } from '../fs/index.js';
 import {
   determineBuildModeEnabled,
   getSourceMappingURL,
   overrideOptions,
   retrieveReferencedProjects,
   toPosixFileName,
-} from './tsconfig-helpers.js';
-import { TSFileNode } from './grouping/ts-file-node.js';
-import * as pluginTokens from './plugin-tokens.js';
+} from '../tsconfig-helpers.js';
+import { TSFileNode } from '../grouping/ts-file-node.js';
+import * as pluginTokens from '../plugin-tokens.js';
 
 export interface ITypescriptCompiler {
   init(): Promise<ts.Diagnostic[]>;

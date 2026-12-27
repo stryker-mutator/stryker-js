@@ -95,15 +95,4 @@ describe('Typescript checker (native) errors', () => {
       )}". Please configure the tsconfig file in your stryker.conf file using "tsconfigFile"`,
     );
   });
-
-  it('should reject when the project uses project references', async () => {
-    const close = sinon.spy(API.prototype, 'close', ['get']);
-    const sut = createSut(
-      resolveTestResource('project-references', 'tsconfig.root.json'),
-    );
-    await expect(sut.init()).rejectedWith('Project references');
-    expect(close.get).calledOnce;
-    sut.dispose();
-    expect(close.get).calledOnce;
-  });
 });

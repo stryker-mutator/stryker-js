@@ -14,7 +14,7 @@ describe('TypeScript checker selection', () => {
   it('should agree on every mutant with the classic alias and default native compiler', async () => {
     const classic = await readMutationTestingJsonResult();
     const native = await readMutationTestingJsonResult(
-      'reports/mutation/mutation-native.json',
+      'reports/mutation/mutation-ts7.json',
     );
 
     expect(classic.config).to.have.nested.property(

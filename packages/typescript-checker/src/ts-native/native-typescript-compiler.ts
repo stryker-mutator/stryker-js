@@ -13,7 +13,13 @@ import { overrideOptions, toPosixFileName } from '../tsconfig-helpers.js';
 
 import { positionToOffset } from './text-helpers.js';
 
-/** Native checking supports one project at a time. */
+/**
+ * Type checks mutants with the native TypeScript API.
+ *
+ * With project references, every project in the reference graph is opened in the
+ * same snapshot. The native API resolves referenced projects from their sources
+ * (like an editor does), so no `--build` step or emitted declarations are needed.
+ */
 export class NativeTypescriptCompiler {
   public static inject = tokens(
     commonTokens.logger,
@@ -23,6 +29,8 @@ export class NativeTypescriptCompiler {
 
   private readonly tsconfigFile: string;
   private readonly files = new Map<string, string>();
+  /** The projects (by tsconfig file) whose program contains a file. */
+  private readonly projectsByFile = new Map<string, Set<string>>();
   private session?: {
     api: API;
     baseline: Snapshot;
@@ -47,24 +55,32 @@ export class NativeTypescriptCompiler {
     );
     const api = new sync.API({ cwd: process.cwd() });
     try {
-      const parsed = api.readConfigFile(this.tsconfigFile);
-      if (
-        parsed.config &&
-        typeof parsed.config === 'object' &&
-        'references' in parsed.config
-      ) {
-        throw new Error(
-          `Project references (in "${this.tsconfigFile}") are not supported by the native TypeScript checker. Use a tsconfig file without "references" or install TypeScript 6 for the classic checker.`,
+      const configs = this.readProjectGraph(api);
+      // Referenced projects must keep "composite" and may not disable emit
+      // (TS6306, TS6310). The snapshot never writes output, so that is safe.
+      const useBuildMode = configs.size > 1;
+      const overrides = [...configs]
+        // Let TypeScript report malformed configuration using the original file.
+        .filter(([, parsed]) => parsed && !parsed.error)
+        .map(
+          ([configFile, parsed]) =>
+            [configFile, overrideOptions(parsed!, useBuildMode)] as [
+              string,
+              string,
+            ],
+        );
+      if (useBuildMode) {
+        this.log.debug(
+          'Opening %d projects in the project reference graph: %s',
+          configs.size,
+          [...configs.keys()].join(', '),
         );
       }
       const baseline = api.createSnapshot({
-        openProjects: [this.tsconfigFile],
-        // Let TypeScript report malformed configuration using the original file.
-        fileSystem: parsed.error
-          ? undefined
-          : createFileSystemLayer([
-              [this.tsconfigFile, overrideOptions(parsed, false)],
-            ]),
+        openProjects: [...configs.keys()],
+        fileSystem: overrides.length
+          ? createFileSystemLayer(overrides)
+          : undefined,
       });
       this.session = { api, baseline, sync };
     } catch (error) {
@@ -75,6 +91,7 @@ export class NativeTypescriptCompiler {
     // Capture imported files as well as roots before any mutation changes imports.
     const { baseline } = this.session;
     for (const project of baseline.getProjects()) {
+      const projectName = this.projectName(project);
       const sources = project.program
         .getSourceFileNames()
         .map(toPosixFileName)
@@ -84,32 +101,49 @@ export class NativeTypescriptCompiler {
         );
       await Promise.all(
         sources.map(async (file) => {
-          this.files.set(file, await fs.promises.readFile(file, 'utf8'));
+          if (!this.files.has(file)) {
+            this.files.set(file, await fs.promises.readFile(file, 'utf8'));
+          }
         }),
       );
+      for (const file of sources) {
+        let projects = this.projectsByFile.get(file);
+        if (!projects) {
+          projects = new Set();
+          this.projectsByFile.set(file, projects);
+        }
+        projects.add(projectName);
+      }
     }
     return this.diagnostics(baseline);
   }
 
+  /**
+   * Type checks the mutant in every project that contains its file.
+   * @returns the formatted errors, or an empty string when there are none or
+   * when the file is not part of any TypeScript project.
+   */
   public check(mutant: Mutant): string {
     const { api, baseline } = this.session!;
     const file = toPosixFileName(path.resolve(mutant.fileName));
     const source = this.files.get(file);
     if (source === undefined) {
-      throw new Error(
-        `Cannot mutate file "${file}" because it is not part of the TypeScript project.`,
-      );
+      // Not type checked (for example a loose JS file with its own tests),
+      // so the mutant cannot cause a type error.
+      return '';
     }
     const start = positionToOffset(source, mutant.location.start);
     const end = positionToOffset(source, mutant.location.end);
     const text =
       source.slice(0, start) + mutant.replacement + source.slice(end);
 
-    // TypeScript restores the baseline when this callback returns. Format the
-    // errors while the temporary snapshot and its source positions are live.
+    const affectedProjects = this.projectsByFile.get(file);
     let errors = '';
+    // runWithTemporaryFileUpdate disposes the temporary snapshot when the callback
+    // returns, so format the errors while it (and its source positions) is still live.
+    // Only projects that contain the mutated file can get new errors.
     api.runWithTemporaryFileUpdate(baseline, file, text, (snapshot) => {
-      errors = this.diagnostics(snapshot);
+      errors = this.diagnostics(snapshot, affectedProjects);
     });
     return errors;
   }
@@ -122,6 +156,7 @@ export class NativeTypescriptCompiler {
     const session = this.session;
     this.session = undefined;
     this.files.clear();
+    this.projectsByFile.clear();
     try {
       session?.baseline.dispose();
     } finally {
@@ -129,11 +164,12 @@ export class NativeTypescriptCompiler {
     }
   }
 
-  private diagnostics(snapshot: Snapshot): string {
+  private diagnostics(snapshot: Snapshot, projects?: Set<string>): string {
     const { api, sync } = this.session!;
     const errorCategory: number = sync.DiagnosticCategory.Error;
     const errors = snapshot
       .getProjects()
+      .filter((project) => !projects || projects.has(this.projectName(project)))
       .flatMap(({ program }) => [
         ...program.getConfigFileParsingDiagnostics(),
         ...program.getProgramDiagnostics(),
@@ -143,11 +179,63 @@ export class NativeTypescriptCompiler {
       ])
       .filter((diagnostic) => diagnostic.category === errorCategory);
 
-    // Program and global diagnostics can report the same error.
+    // Program and global diagnostics can report the same error, and so can
+    // projects that share a file through a project reference.
     return sync.formatDiagnostics(
       sync.sortAndDeduplicateDiagnostics(errors),
       api,
     );
+  }
+
+  /**
+   * Reads the configured tsconfig file and, transitively, every project it references.
+   * A referenced tsconfig that cannot be read is still opened, so TypeScript reports it.
+   * @returns the parsed config by (posix) tsconfig file name, in discovery order.
+   */
+  private readProjectGraph(
+    api: API,
+  ): Map<string, ReturnType<API['readConfigFile']> | undefined> {
+    const configs = new Map<
+      string,
+      ReturnType<API['readConfigFile']> | undefined
+    >();
+    const queue = [this.tsconfigFile];
+    for (let configFile; (configFile = queue.shift());) {
+      if (configs.has(configFile)) {
+        continue;
+      }
+      if (!fs.existsSync(configFile)) {
+        configs.set(configFile, undefined);
+        continue;
+      }
+      const parsed = api.readConfigFile(configFile);
+      configs.set(configFile, parsed);
+      const references: unknown = (
+        parsed.config as { references?: unknown } | undefined
+      )?.references;
+      if (!parsed.error && Array.isArray(references)) {
+        for (const reference of references as { path?: unknown }[]) {
+          if (typeof reference?.path === 'string') {
+            queue.push(
+              resolveProjectReferencePath(
+                path.dirname(configFile),
+                reference.path,
+              ),
+            );
+          }
+        }
+      }
+    }
+    return configs;
+  }
+
+  private projectName(project: {
+    configFileName?: string;
+    id: unknown;
+  }): string {
+    return project.configFileName
+      ? toPosixFileName(project.configFileName)
+      : String(project.id);
   }
 
   private guardTSConfigFileExists() {
@@ -159,4 +247,14 @@ export class NativeTypescriptCompiler {
       );
     }
   }
+}
+
+/** Same rule as TypeScript: a reference to a directory means its tsconfig.json. */
+function resolveProjectReferencePath(fromDir: string, reference: string) {
+  const resolved = path.resolve(fromDir, reference);
+  return toPosixFileName(
+    resolved.endsWith('.json')
+      ? resolved
+      : path.join(resolved, 'tsconfig.json'),
+  );
 }
