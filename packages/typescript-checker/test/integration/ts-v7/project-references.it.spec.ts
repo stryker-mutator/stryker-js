@@ -153,6 +153,56 @@ function listProjectFiles(): string[] {
     .sort();
 }
 
+describe('Typescript checker (native) on project references with source redirects disabled', () => {
+  const resolveFixture = path.resolve.bind(
+    path,
+    resolveTestResource(),
+    '..',
+    'project-references-without-source-redirect',
+  );
+  let sut: NativeTypescriptChecker;
+
+  beforeEach(() => {
+    (
+      testInjector.options as TypescriptCheckerOptionsWithStrykerOptions
+    ).typescriptChecker = {
+      typescriptModule: '@typescript/native',
+      prioritizePerformanceOverAccuracy: true,
+    };
+    testInjector.options.tsconfigFile = resolveFixture('tsconfig.json');
+    sut = testInjector.injector.injectFunction(
+      createTypescriptChecker,
+    ) as NativeTypescriptChecker;
+    // Without the override, this fails with TS6305, because there is no build output.
+    return sut.init();
+  });
+
+  afterEach(() => {
+    sut.dispose();
+  });
+
+  it('should report an error that a mutant in a referenced project causes in its consumer', async () => {
+    const fileName = resolveFixture('lib', 'greet.ts');
+    const findText = 'function greet';
+    const lines = fs.readFileSync(fileName, 'utf8').split('\n');
+    const line = lines.findIndex((l) => l.includes(findText));
+    const column = lines[line].indexOf(findText);
+    const mutant = factory.mutant({
+      id: 'renamed',
+      fileName,
+      mutatorName: 'foo-mutator',
+      location: {
+        start: { line, column },
+        end: { line, column: column + findText.length },
+      },
+      replacement: 'function welcome',
+    });
+    const actual = await sut.check([mutant]);
+    assertions.expectCompileError(actual.renamed);
+    expect(actual.renamed.reason).has.string('main.ts(1,10): error TS2305');
+  });
+});
+
 const files = {
   'index.ts': 'src',
   'job.ts': 'src',

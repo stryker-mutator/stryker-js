@@ -13,6 +13,13 @@ import { overrideOptions, toPosixFileName } from '../tsconfig-helpers.js';
 
 import { positionToOffset } from './text-helpers.js';
 
+const NATIVE_COMPILER_OPTIONS_OVERRIDES = Object.freeze({
+  // Referencing projects must read the (mutated) sources of referenced projects,
+  // not their declaration output. Otherwise initialization fails without build
+  // output (TS6305), or errors that a mutant causes in a consumer go unnoticed.
+  disableSourceOfProjectReferenceRedirect: false,
+});
+
 /**
  * Type checks mutants with the native TypeScript API.
  *
@@ -64,10 +71,14 @@ export class NativeTypescriptCompiler {
         .filter(([, parsed]) => parsed && !parsed.error)
         .map(
           ([configFile, parsed]) =>
-            [configFile, overrideOptions(parsed!, useBuildMode)] as [
-              string,
-              string,
-            ],
+            [
+              configFile,
+              overrideOptions(
+                parsed!,
+                useBuildMode,
+                NATIVE_COMPILER_OPTIONS_OVERRIDES,
+              ),
+            ] as [string, string],
         );
       if (useBuildMode) {
         this.log.debug(

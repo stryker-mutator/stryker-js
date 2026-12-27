@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "es2020",
+    "module": "commonjs",
+    "composite": true,
+    "declaration": true,
+    "types": [],
+
+    // Should be overridden by the native checker, so that "app" reads the sources of "lib"
+    "disableSourceOfProjectReferenceRedirect": true
+  }
+}
