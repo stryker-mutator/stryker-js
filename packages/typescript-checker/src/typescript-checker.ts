@@ -17,7 +17,7 @@ import { Mutant, StrykerOptions } from '@stryker-mutator/api/core';
 import { split, strykerReportBugUrl } from '@stryker-mutator/util';
 
 import * as pluginTokens from './plugin-tokens.js';
-import { TypescriptCompiler } from './typescript-compiler.js';
+import { TypescriptCompiler } from './ts-classic/typescript-compiler.js';
 import { createGroups } from './grouping/create-groups.js';
 import { TypescriptModule } from './typescript-module.js';
 import { toPosixFileName } from './tsconfig-helpers.js';
@@ -52,10 +52,13 @@ export function create(injector: Injector<PluginContext>): Checker {
     typescriptCheckerLoggerFactory,
     Scope.Transient,
   );
-  const { typescriptChecker } = injector.resolve(
+  const { typescriptChecker, tsconfigFile } = injector.resolve(
     commonTokens.options,
   ) as TypescriptCheckerOptionsWithStrykerOptions;
-  const module = new TypescriptModule(typescriptChecker.typescriptModule);
+  const module = new TypescriptModule(
+    typescriptChecker.typescriptModule,
+    tsconfigFile,
+  );
   if (module.kind === 'native') {
     return checkerInjector
       .provideValue(pluginTokens.typescriptModule, module)

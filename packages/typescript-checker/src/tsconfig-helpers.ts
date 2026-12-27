@@ -54,10 +54,12 @@ export function determineBuildModeEnabled(
  * Overrides some options to speed up compilation and disable some code quality checks we don't want during mutation testing
  * @param parsedConfig The parsed config file
  * @param useBuildMode whether or not `--build` mode is used
+ * @param additionalOverrides compiler options to force on top of the default overrides
  */
 export function overrideOptions(
   parsedConfig: { config?: any },
   useBuildMode: boolean,
+  additionalOverrides: Readonly<Record<string, unknown>> = {},
 ): string {
   const compilerOptions = {
     ...parsedConfig.config?.compilerOptions,
@@ -65,6 +67,7 @@ export function overrideOptions(
     ...(useBuildMode
       ? LOW_EMIT_OPTIONS_FOR_PROJECT_REFERENCES
       : NO_EMIT_OPTIONS_FOR_SINGLE_PROJECT),
+    ...additionalOverrides,
   };
 
   if (

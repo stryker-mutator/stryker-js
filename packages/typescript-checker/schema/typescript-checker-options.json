@@ -12,7 +12,7 @@
       "default": {},
       "properties": {
         "typescriptModule": {
-          "description": "Name of the TypeScript package or npm alias to load from the project running Stryker.",
+          "description": "Name of the TypeScript package or npm alias to load. It is resolved from the directory of the `tsconfigFile`.",
           "type": "string",
           "minLength": 1,
           "default": "typescript"

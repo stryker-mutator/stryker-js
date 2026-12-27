@@ -79,9 +79,6 @@ export class NativeTypescriptChecker implements Checker {
   }
 
   private checkSingle(mutant: Mutant): CheckResult {
-    if (!this.tsCompiler.isProjectFile(mutant.fileName)) {
-      return { status: CheckStatus.Passed };
-    }
     const errors = this.tsCompiler.check(mutant);
     if (errors) {
       return {

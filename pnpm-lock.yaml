@@ -870,7 +870,11 @@ importers:
 
   e2e/test/test-files-filtering: {}
 
-  e2e/test/typescript-project-references: {}
+  e2e/test/typescript-project-references:
+    devDependencies:
+      '@typescript/native':
+        specifier: npm:typescript@7.1.2
+        version: typescript@7.1.2
 
   e2e/test/typescript-transpiling:
     dependenciesMeta:

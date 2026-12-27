@@ -11,7 +11,12 @@
     "test:unit": "npm run build && mocha",
     "clean:reports": "rimraf \"reports\" \"dist\" \"stryker.log\"",
     "verify": "mocha --no-config --no-package --timeout 0 verify/verify.js",
-    "test": "npm run clean:reports && stryker run && npm run verify"
+    "test": "npm run clean:reports && npm run test:stryker && npm run test:stryker-ts7 && npm run verify",
+    "test:stryker": "stryker run",
+    "test:stryker-ts7": "stryker run stryker.conf.ts7.mjs"
+  },
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@7.1.2"
   },
   "mocha": {
     "spec": [
