@@ -171,7 +171,49 @@ describe(`jest plugins ${mixinJestEnvironment.name}`, () => {
       });
     });
 
+    (['test_skip', 'test_todo'] as const).forEach((name) => {
+      describe(`on ${name}`, () => {
+        it('should clear the currentTestId', async () => {
+          // Arrange
+          state.coverageAnalysis = 'perTest';
+          const sut = new Sut(
+            producers.createEnvironmentConfig(),
+            producers.createEnvironmentContext(),
+          );
+          sut.global.__stryker2__!.currentTestId = 'foo should bar';
+
+          // Act
+          await sut.handleTestEvent(
+            { name, test: producers.createCircusTestEntry() },
+            producers.createCircusState(),
+          );
+
+          // Assert
+          expect(sut.global.__stryker2__!.currentTestId).undefined;
+        });
+      });
+    });
+
     describe('on other events', () => {
+      it('should not clear the currentTestId', async () => {
+        // Arrange
+        state.coverageAnalysis = 'perTest';
+        const sut = new Sut(
+          producers.createEnvironmentConfig(),
+          producers.createEnvironmentContext(),
+        );
+        sut.global.__stryker2__!.currentTestId = 'foo should bar';
+
+        // Act
+        await sut.handleTestEvent(
+          producers.createCircusRunStartEvent(),
+          producers.createCircusState(),
+        );
+
+        // Assert
+        expect(sut.global.__stryker2__!.currentTestId).eq('foo should bar');
+      });
+
       it('should call super.handleTestEvent', async () => {
         // Arrange
         const spy = sinon.spy(TestJestEnvironment.prototype, 'handleTestEvent');

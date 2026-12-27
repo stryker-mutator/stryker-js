@@ -57,7 +57,12 @@ export function mixinJestEnvironment<T extends typeof JestEnvironment>(
           if (state.coverageAnalysis === 'perTest') {
             if (event.name === 'test_start') {
               this.#strykerContext.currentTestId = fullName(event.test);
-            } else if (event.name === 'test_done') {
+            } else if (
+              event.name === 'test_done' ||
+              // jest-circus sends no test_done for skipped and todo tests
+              event.name === 'test_skip' ||
+              event.name === 'test_todo'
+            ) {
               this.#strykerContext.currentTestId = undefined;
             }
           }
