@@ -5,13 +5,5 @@
     "types": ["node"],
     "rootDir": "."
   },
-  "include": ["src", "src-generated", "schema/*.json", "typings"],
-  "references": [
-    {
-      "path": "../api/tsconfig.src.json"
-    },
-    {
-      "path": "../util/tsconfig.src.json"
-    }
-  ]
+  "include": ["src", "src-generated", "schema/*.json", "typings"]
 }
