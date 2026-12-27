@@ -5,7 +5,7 @@
       "type": "node",
       "request": "launch",
       "name": "👽 Unit tests",
-      "program": "${workspaceRoot}/../../node_modules/mocha/bin/_mocha",
+      "program": "${workspaceRoot}/../../node_modules/mocha/bin/mocha",
       "runtimeArgs": ["--enable-source-maps"],
       "args": [
         "--no-timeout",
@@ -20,7 +20,7 @@
       "type": "node",
       "request": "launch",
       "name": "👽 Integration tests",
-      "program": "${workspaceRoot}/../../node_modules/mocha/bin/_mocha",
+      "program": "${workspaceRoot}/../../node_modules/mocha/bin/mocha",
       "runtimeArgs": ["--enable-source-maps"],
       "args": [
         "--no-timeout",
