@@ -49,7 +49,9 @@ function classOrFunctionExpressionNamedIfNeeded(
  * @example
  * const a = () => { }
  * becomes
- * const a = (() => { const a = () => {}; return a; })()
+ * const a = { a: () => {} }.a
+ * An object property names the arrow function without a binding that would shadow `a` inside it.
+ * `__proto__` gets a computed key (`{ ['__proto__']: () => {} }`), because a plain one sets the prototype instead.
  */
 function arrowFunctionExpressionNamedIfNeeded(
   path: NodePath<babel.types.Expression>,
@@ -59,17 +61,17 @@ function arrowFunctionExpressionNamedIfNeeded(
     path.parentPath.isVariableDeclarator() &&
     types.isIdentifier(path.parentPath.node.id)
   ) {
-    return types.callExpression(
-      types.arrowFunctionExpression(
-        [],
-        types.blockStatement([
-          types.variableDeclaration('const', [
-            types.variableDeclarator(path.parentPath.node.id, path.node),
-          ]),
-          types.returnStatement(path.parentPath.node.id),
-        ]),
-      ),
-      [],
+    const id = path.parentPath.node.id;
+    const isProto = id.name === '__proto__';
+    return types.memberExpression(
+      types.objectExpression([
+        types.objectProperty(
+          isProto ? types.stringLiteral(id.name) : types.identifier(id.name),
+          path.node,
+          isProto,
+        ),
+      ]),
+      types.identifier(id.name),
     );
   }
   return;
