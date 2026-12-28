@@ -246,6 +246,24 @@ describe(VitestTestRunner.name, () => {
         'mutant',
       );
     });
+
+    it('should pass each test file once when several tests of that file cover the mutant', async () => {
+      const options = factory.mutantRunOptions({
+        testFilter: [
+          'a.spec.ts#test 1',
+          'a.spec.ts#test 2',
+          'b.spec.ts#test 3',
+        ],
+      });
+
+      await sut.mutantRun(options);
+
+      sinon.assert.calledOnce(vitestStub.start as sinon.SinonStub);
+      expect(vitestStub.start.firstCall.args[0]).deep.eq([
+        'a.spec.ts',
+        'b.spec.ts',
+      ]);
+    });
   });
 
   describe('test collection failures', () => {
