@@ -51,15 +51,36 @@ export function determineBuildModeEnabled(
 }
 
 /**
+ * Native checking never writes files. Keep each project's own declaration settings,
+ * including inherited values, to tell which declaration checks the build requests.
+ */
+export function overrideNativeOptions(
+  parsedConfig: { config?: any },
+  useBuildMode: boolean,
+): string {
+  return JSON.stringify({
+    ...parsedConfig.config,
+    compilerOptions: {
+      ...parsedConfig.config?.compilerOptions,
+      ...COMPILER_OPTIONS_OVERRIDES,
+      // Keep single projects free of output layout requirements (TS5011).
+      ...(!useBuildMode && { noEmit: true }),
+      // Check mutations against referenced sources even if old .d.ts files exist.
+      disableSourceOfProjectReferenceRedirect: false,
+      // Stryker already runs multiple checker workers according to concurrency.
+      singleThreaded: true,
+    },
+  });
+}
+
+/**
  * Overrides some options to speed up compilation and disable some code quality checks we don't want during mutation testing
  * @param parsedConfig The parsed config file
  * @param useBuildMode whether or not `--build` mode is used
- * @param additionalOverrides compiler options to force on top of the default overrides
  */
 export function overrideOptions(
   parsedConfig: { config?: any },
   useBuildMode: boolean,
-  additionalOverrides: Readonly<Record<string, unknown>> = {},
 ): string {
   const compilerOptions = {
     ...parsedConfig.config?.compilerOptions,
@@ -67,7 +88,6 @@ export function overrideOptions(
     ...(useBuildMode
       ? LOW_EMIT_OPTIONS_FOR_PROJECT_REFERENCES
       : NO_EMIT_OPTIONS_FOR_SINGLE_PROJECT),
-    ...additionalOverrides,
   };
 
   if (

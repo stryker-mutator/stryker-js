@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import type { API, Snapshot } from '@typescript/native/sync';
+import type { API, CompilerOptions, Snapshot } from '@typescript/native/sync';
 import { propertyPath } from '@stryker-mutator/util';
 import { Mutant, StrykerOptions } from '@stryker-mutator/api/core';
 import { Logger } from '@stryker-mutator/api/logging';
@@ -9,18 +9,9 @@ import { tokens, commonTokens } from '@stryker-mutator/api/plugin';
 
 import * as pluginTokens from '../plugin-tokens.js';
 import type { TypescriptModule } from '../typescript-module.js';
-import { overrideOptions, toPosixFileName } from '../tsconfig-helpers.js';
+import { overrideNativeOptions, toPosixFileName } from '../tsconfig-helpers.js';
 
 import { positionToOffset } from './text-helpers.js';
-
-const NATIVE_COMPILER_OPTIONS_OVERRIDES = Object.freeze({
-  // Referencing projects must read the (mutated) sources of referenced projects,
-  // not their declaration output. Otherwise initialization fails without build
-  // output (TS6305), or errors that a mutant causes in a consumer go unnoticed.
-  disableSourceOfProjectReferenceRedirect: false,
-  // Stryker already runs multiple checker workers according to concurrency.
-  singleThreaded: true,
-});
 
 /**
  * Type checks mutants with the native TypeScript API.
@@ -43,6 +34,7 @@ export class NativeTypescriptCompiler {
   private session?: {
     api: API;
     baseline: Snapshot;
+    singleProjectOptions?: CompilerOptions;
     sync: typeof import('@typescript/native/sync');
   };
 
@@ -65,22 +57,21 @@ export class NativeTypescriptCompiler {
     const api = new sync.API({ cwd: process.cwd() });
     try {
       const configs = this.readProjectGraph(api);
-      // Referenced projects must keep "composite" and may not disable emit
-      // (TS6306, TS6310). The snapshot never writes output, so that is safe.
       const useBuildMode = configs.size > 1;
+      // Single-project checking forces noEmit. Read the original, inherited
+      // options once so this override cannot hide declaration diagnostics.
+      const singleProjectOptions = useBuildMode
+        ? undefined
+        : api.parseConfigFile(this.tsconfigFile).options;
       const overrides = [...configs]
         // Let TypeScript report malformed configuration using the original file.
         .filter(([, parsed]) => parsed && !parsed.error)
         .map(
           ([configFile, parsed]) =>
-            [
-              configFile,
-              overrideOptions(
-                parsed!,
-                useBuildMode,
-                NATIVE_COMPILER_OPTIONS_OVERRIDES,
-              ),
-            ] as [string, string],
+            [configFile, overrideNativeOptions(parsed!, useBuildMode)] as [
+              string,
+              string,
+            ],
         );
       if (useBuildMode) {
         this.log.debug(
@@ -95,7 +86,7 @@ export class NativeTypescriptCompiler {
           ? createFileSystemLayer(overrides)
           : undefined,
       });
-      this.session = { api, baseline, sync };
+      this.session = { api, baseline, sync, singleProjectOptions };
     } catch (error) {
       api.close();
       throw error;
@@ -178,19 +169,35 @@ export class NativeTypescriptCompiler {
   }
 
   private diagnostics(snapshot: Snapshot, projects?: Set<string>): string {
-    const { api, sync } = this.session!;
+    const { api, sync, singleProjectOptions } = this.session!;
     const errorCategory: number = sync.DiagnosticCategory.Error;
+    const isError = (diagnostic: { category: number }) =>
+      diagnostic.category === errorCategory;
     const errors = snapshot
       .getProjects()
       .filter((project) => !projects || projects.has(this.projectName(project)))
-      .flatMap(({ program }) => [
-        ...program.getConfigFileParsingDiagnostics(),
-        ...program.getProgramDiagnostics(),
-        ...program.getGlobalDiagnostics(),
-        ...program.getSyntacticDiagnostics(),
-        ...program.getSemanticDiagnostics(),
-      ])
-      .filter((diagnostic) => diagnostic.category === errorCategory);
+      .flatMap(({ program }) => {
+        const diagnostics = [
+          ...program.getConfigFileParsingDiagnostics(),
+          ...program.getProgramDiagnostics(),
+          ...program.getGlobalDiagnostics(),
+          ...program.getSyntacticDiagnostics(),
+          ...program.getSemanticDiagnostics(),
+        ].filter(isError);
+        const { declaration, composite, noEmit, noEmitOnError } =
+          singleProjectOptions ?? program.getCompilerOptions();
+        // TypeScript checks the declared API even with noEmit, unless errors
+        // in this program already prevent the declaration pass.
+        if (
+          (declaration || composite) &&
+          (diagnostics.length === 0 || !(noEmit || noEmitOnError))
+        ) {
+          return diagnostics.concat(
+            program.getDeclarationDiagnostics().filter(isError),
+          );
+        }
+        return diagnostics;
+      });
 
     // Program and global diagnostics can report the same error, and so can
     // projects that share a file through a project reference.

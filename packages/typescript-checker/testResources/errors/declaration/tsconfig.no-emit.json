@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.mixed.json",
+  "compilerOptions": { "noEmit": true }
+}
