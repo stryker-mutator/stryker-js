@@ -233,20 +233,28 @@ export class MutationTestReportHelper {
     // Mocha, jest and karma use test titles as test ids.
     // This can mean a lot of duplicate strings in the json report.
     // Therefore we remap the test ids here to numbers.
-    const testIdMap = new Map(
-      this.testCoverage.testsById
-        .values()
-        .map((test, index) => [test.id, index.toString()]),
+    // Test runners can report the test files in a different order on each run.
+    // Sort the tests by file name first, so the report stays the same between runs.
+    const tests = [...this.testCoverage.testsById.values()].sort((a, b) =>
+      compareFileNames(a.fileName, b.fileName),
     );
-    const remapTestId = (id: string): string => testIdMap.get(id) ?? id;
+    const testIdMap = new Map(tests.map((test, index) => [test.id, index]));
+    const remapTestId = (id: string): string =>
+      testIdMap.get(id)?.toString() ?? id;
     const remapTestIds = (ids: string[] | undefined): string[] | undefined =>
-      ids?.map(remapTestId);
+      ids
+        ?.toSorted(
+          (a, b) =>
+            (testIdMap.get(a) ?? tests.length) -
+            (testIdMap.get(b) ?? tests.length),
+        )
+        .map(remapTestId);
 
     return {
       files: await this.toFileResults(results, remapTestIds),
       schemaVersion: '1.0',
       thresholds: this.options.thresholds,
-      testFiles: await this.toTestFiles(remapTestId),
+      testFiles: await this.toTestFiles(tests, remapTestId),
       projectRoot: process.cwd(),
       config: this.options,
       framework: {
@@ -282,13 +290,12 @@ export class MutationTestReportHelper {
   }
 
   private async toTestFiles(
+    tests: readonly TestResult[],
     remapTestId: (id: string) => string,
   ): Promise<schema.TestFileDefinitionDictionary> {
     const testFilesByName = new Map<string, schema.TestFile>(
       await Promise.all(
-        new Set(
-          this.testCoverage.testsById.values().map(({ fileName }) => fileName),
-        )
+        new Set(tests.map(({ fileName }) => fileName))
           .values()
           .map(
             async (fileName) =>
@@ -300,7 +307,7 @@ export class MutationTestReportHelper {
       ),
     );
 
-    return this.testCoverage.testsById
+    return tests
       .values()
       .reduce<schema.TestFileDefinitionDictionary>((acc, testResult) => {
         const test = this.toTestDefinition(testResult, remapTestId);
@@ -445,4 +452,11 @@ export function normalizeReportFileName(fileName: string | undefined) {
   }
   // File name is not required for test files. By default we accumulate tests under the '' key
   return '';
+}
+
+function compareFileNames(a = '', b = ''): number {
+  if (a < b) {
+    return -1;
+  }
+  return a > b ? 1 : 0;
 }

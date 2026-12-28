@@ -470,6 +470,54 @@ describe(MutationTestReportHelper.name, () => {
         expect(actualReport.testFiles!['bar.spec.js'].tests[0].name).eq('2');
       });
 
+      it('should order test ids by test file name, regardless of the order in which the test files were reported', async () => {
+        // Arrange
+        testCoverage.addTest(
+          factory.testResult({
+            id: 'spec1',
+            fileName: 'foo.spec.js',
+            name: '1',
+          }),
+          factory.testResult({
+            id: 'spec2',
+            fileName: 'bar.spec.js',
+            name: '2',
+          }),
+          factory.testResult({
+            id: 'spec3',
+            fileName: 'foo.spec.js',
+            name: '3',
+          }),
+        );
+        const killedMutantResult = factory.mutantResult({
+          fileName: 'foo.js',
+          killedBy: ['spec3', 'spec2'],
+          coveredBy: ['spec3', 'spec1', 'spec2'],
+        });
+        fileSystemTestDouble.files['foo.js'] = '';
+        fileSystemTestDouble.files['foo.spec.js'] = '';
+        fileSystemTestDouble.files['bar.spec.js'] = '';
+
+        // Act
+        const [actualReport] = await actReportAll([killedMutantResult]);
+
+        // Assert
+        const [actualResultMutant] = actualReport.files['foo.js'].mutants;
+        expect(Object.keys(actualReport.testFiles!)).deep.eq([
+          'bar.spec.js',
+          'foo.spec.js',
+        ]);
+        expect(actualReport.testFiles!['bar.spec.js'].tests).deep.eq([
+          { id: '0', name: '2', location: undefined },
+        ]);
+        expect(actualReport.testFiles!['foo.spec.js'].tests).deep.eq([
+          { id: '1', name: '1', location: undefined },
+          { id: '2', name: '3', location: undefined },
+        ]);
+        expect(actualResultMutant.coveredBy).deep.eq(['0', '1', '2']);
+        expect(actualResultMutant.killedBy).deep.eq(['0', '2']);
+      });
+
       it('should report file names as normalized and relative to the cwd', async () => {
         // Arrange
         const expectedRelativeName = 'test/unit/foo.spec.js';
