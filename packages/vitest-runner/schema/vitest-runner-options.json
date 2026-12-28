@@ -29,6 +29,11 @@
           "type": "string",
           "enum": ["threads", "forks", "vmThreads", "vmForks"],
           "default": "threads"
+        },
+        "reuseWorkers": {
+          "description": "Reuse the Vitest pool worker between test runs instead of starting a new one for each mutant. Applies only to projects with `isolate: false` that use the `threads` or `forks` pool, without browser mode. Requires Vitest 4.0.16 or higher. Disabled by default because it uses Vitest's experimental custom pool API and `vitest/worker`",
+          "type": "boolean",
+          "default": false
         }
       }
     }

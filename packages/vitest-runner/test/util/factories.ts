@@ -3,6 +3,7 @@ import type {
   RunnerTestCase,
   RunnerTestFile,
   RunnerTestSuite,
+  TestProject,
   Vitest,
 } from 'vitest/node';
 import { VitestRunnerOptions } from '../../src-generated/vitest-runner-options.js';
@@ -27,6 +28,22 @@ export function createVitestMock(): sinon.SinonStubbedInstance<Vitest> {
     start: sinon.stub(),
     provide: sinon.stub(),
   } as sinon.SinonStubbedInstance<Vitest>;
+}
+
+export function createVitestProject(
+  configOverrides?: Partial<TestProject['config']>,
+): sinon.SinonStubbedInstance<TestProject> {
+  return {
+    name: 'project',
+    config: {
+      setupFiles: [],
+      browser: { enabled: false } as ResolvedBrowserOptions,
+      isolate: false,
+      pool: 'threads',
+      ...configOverrides,
+    } as TestProject['config'],
+    provide: sinon.stub(),
+  } as unknown as sinon.SinonStubbedInstance<TestProject>;
 }
 
 export function createSuite(
@@ -90,6 +107,7 @@ export function createVitestRunnerOptions(
   return {
     pool: 'threads',
     related: true,
+    reuseWorkers: false,
     ...overrides,
   };
 }
