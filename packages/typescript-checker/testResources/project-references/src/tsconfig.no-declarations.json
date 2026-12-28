@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.no-emit.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "incremental": true
+  },
+  "references": [{ "path": "../utils" }]
+}

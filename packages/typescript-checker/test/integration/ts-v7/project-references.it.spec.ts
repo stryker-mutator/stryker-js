@@ -122,6 +122,35 @@ describe('Typescript checker (native) on a project with project references', () 
       expect(actual.typo.reason.match(/TS2551/g)).lengthOf(1);
     });
 
+    it('should report a declaration error in the edited export', async () => {
+      const mutant = createMutant('feature.ts', '&&', '||', 'operator');
+      const actual = await sut.check([mutant]);
+      assertions.expectCompileError(actual.operator);
+      expect(actual.operator.reason).to.include(
+        'feature.ts(3,14): error TS4094',
+      );
+      expect(actual.operator.reason.match(/TS4094/g)).lengthOf(1);
+    });
+
+    it('should report a declaration error in an unedited consumer and restore the baseline', async () => {
+      // The original export is false. Flipping the flag exposes an anonymous
+      // class with a private member that cannot appear in a declaration file.
+      const invalid = createMutant('flag.ts', 'false', 'true', 'invalid');
+      const valid = createMutant('flag.ts', 'false', '!true', 'valid');
+      const actual = await sut.check([
+        invalid,
+        valid,
+        { ...invalid, id: 'again' },
+      ]);
+      assertions.expectCompileError(actual.invalid);
+      expect(actual.invalid.reason).to.include(
+        'feature.ts(3,14): error TS4094',
+      );
+      expect(actual.valid.status).eq(CheckStatus.Passed);
+      expect(actual.again).deep.eq(actual.invalid);
+      expect(listProjectFiles()).deep.eq(filesBeforeInit);
+    });
+
     it('should check the files of every project one-by-one', async () => {
       const groups = await sut.group([
         createMutant('job.ts', 'Starting job', '', '42'),
@@ -130,6 +159,23 @@ describe('Typescript checker (native) on a project with project references', () 
       ]);
       expect(groups).deep.eq([['42'], ['43'], ['44']]);
     });
+  });
+
+  it('should check inherited declaration settings even with noEmit', async () => {
+    await createSut(resolveTestResource('src', 'tsconfig.no-emit.json')).init();
+    const mutant = createMutant('flag.ts', 'false', 'true', 'feature');
+    const actual = await sut.check([mutant]);
+    assertions.expectCompileError(actual.feature);
+    expect(actual.feature.reason).to.include('feature.ts(3,14): error TS4094');
+  });
+
+  it('should skip declaration diagnostics for a consumer with declarations disabled', async () => {
+    await createSut(
+      resolveTestResource('src', 'tsconfig.no-declarations.json'),
+    ).init();
+    const mutant = createMutant('flag.ts', 'false', 'true', 'feature');
+    const actual = await sut.check([mutant]);
+    expect(actual.feature.status).eq(CheckStatus.Passed);
   });
 
   it('should open referenced projects of a leaf tsconfig', async () => {
@@ -204,9 +250,11 @@ describe('Typescript checker (native) on project references with source redirect
 });
 
 const files = {
+  'feature.ts': 'src',
   'index.ts': 'src',
   'job.ts': 'src',
   'math.ts': 'utils',
+  'flag.ts': 'utils',
   'text.ts': 'utils',
 } as const;
 

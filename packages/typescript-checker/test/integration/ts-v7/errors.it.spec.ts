@@ -55,6 +55,30 @@ describe('Typescript checker (native) errors', () => {
     expect(close.get).calledOnce;
   });
 
+  it('should check implicit declarations in a composite project even with noEmit', async () => {
+    const sut = createSut(
+      resolveTestResource('errors', 'declaration', 'tsconfig.json'),
+    );
+    await expect(sut.init()).rejectedWith('feature.ts(1,14): error TS4094');
+  });
+
+  for (const [config, expectedCodes] of [
+    ['tsconfig.mixed.json', ['TS2322', 'TS4094']],
+    ['tsconfig.no-emit.json', ['TS2322']],
+    ['tsconfig.no-emit-on-error.json', ['TS2322']],
+  ] as const) {
+    it(`should respect the project's emit settings when ordinary errors exist (${config})`, async () => {
+      const sut = createSut(
+        resolveTestResource('errors', 'declaration', config),
+      );
+      const error = await sut.init().catch((reason: unknown) => reason);
+      expect(error).instanceOf(Error);
+      expect((error as Error).message.match(/TS\d+/g)?.sort()).deep.eq(
+        expectedCodes,
+      );
+    });
+  }
+
   it('should report a missing type library once without inventing a source location', async () => {
     const sut = createSut(
       resolveTestResource('single-project', 'tsconfig.missing-types.json'),

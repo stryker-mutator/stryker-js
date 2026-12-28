@@ -66,6 +66,9 @@ You can also select a classic compiler by its package name. If Stryker cannot lo
 The native checker checks one mutant at a time to identify changes that cause errors in other files.
 It ignores `prioritizePerformanceOverAccuracy`. With project references, it opens every project in the reference graph and reads referenced projects from their source files, so no build is needed beforehand.
 
+For projects with `declaration` or `composite` enabled, the native checker also checks whether TypeScript can describe the exported types in a declaration file.
+A mutant can cause a `CompileError` in a consuming project even when the changed code runs. The checker writes no declaration files.
+
 ### `tsconfigFile` [`string`]
 
 Default: `'tsconfig.json'`
