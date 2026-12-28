@@ -973,6 +973,56 @@ describe(JestTestRunner.name, () => {
       assertions.expectTimeout(firstResult);
       assertions.expectSurvived(secondResult);
     });
+
+    describe('when a test file fails to run', () => {
+      function arrangeResults(
+        otherResults: ReturnType<typeof producers.createFailResult>,
+      ) {
+        jestTestAdapterMock.run.resolves(
+          producers.createJestRunResult({
+            results: producers.createJestAggregatedResult({
+              numRuntimeErrorTestSuites: 1,
+              testResults: [
+                producers.createJestTestResult({
+                  testResults: [],
+                  testExecError: producers.createSerializableError({
+                    message: 'handler saw a wrong sum',
+                  }),
+                }),
+                ...otherResults.testResults,
+              ],
+            }),
+          }),
+        );
+      }
+
+      it('should report the mutant as killed if a test failed in another file', async () => {
+        arrangeResults(producers.createFailResult());
+        const sut = await arrangeInitializedSut();
+
+        const result = await sut.mutantRun(factory.mutantRunOptions());
+
+        assertions.expectKilled(result);
+        expect(result.killedBy).deep.eq([
+          'App render renders without crashing',
+        ]);
+        expect(result.failureMessage).eq('Fail message 1, Fail message 2');
+        expect(testInjector.logger.debug).calledWithMatch(
+          'One or more test files failed to run, but the mutant was killed by a failed test: %s',
+          sinon.match('handler saw a wrong sum'),
+        );
+      });
+
+      it('should report an error if no test failed', async () => {
+        arrangeResults(producers.createSuccessResult());
+        const sut = await arrangeInitializedSut();
+
+        const result = await sut.mutantRun(factory.mutantRunOptions());
+
+        assertions.expectErrored(result);
+        expect(result.errorMessage).contains('handler saw a wrong sum');
+      });
+    });
   });
 
   function createSut() {

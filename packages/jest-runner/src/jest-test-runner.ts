@@ -232,7 +232,7 @@ export class JestTestRunner implements TestRunner {
       // We could use `state.strykerStatic.activeMutant`, but that only works with the `StrykerEnvironment` mixin, which is optional
       process.env[INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE] =
         activeMutant.id.toString();
-      const { dryRunResult } = await this.run({
+      const { dryRunResult, jestResult } = await this.run({
         fileNamesUnderTest: fileNameUnderTest ? [fileNameUnderTest] : undefined,
         jestConfig: this.configForMutantRun(
           fileNameUnderTest,
@@ -241,6 +241,20 @@ export class JestTestRunner implements TestRunner {
         ),
         testNamePattern,
       });
+      if (dryRunResult.status === DryRunStatus.Error) {
+        const tests = this.processTestResults(jestResult.testResults);
+        if (tests.some(({ status }) => status === TestStatus.Failed)) {
+          // The mutant is detected by a failed test, a test file that failed to run doesn't change that
+          this.log.debug(
+            'One or more test files failed to run, but the mutant was killed by a failed test: %s',
+            dryRunResult.errorMessage,
+          );
+          return toMutantRunResult(
+            { status: DryRunStatus.Complete, tests },
+            disableBail,
+          );
+        }
+      }
       return toMutantRunResult(dryRunResult, disableBail);
     } finally {
       delete process.env[INSTRUMENTER_CONSTANTS.ACTIVE_MUTANT_ENV_VARIABLE];
