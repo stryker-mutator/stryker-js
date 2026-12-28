@@ -357,8 +357,24 @@ describe(StrykerCli.name, () => {
     it('should not fail for >= v22.0.0', () => {
       expect(() => guardMinimalNodeVersion('v22.0.0')).not.throws();
     });
-    it('should not fail for prerelease versions >= v22.0.0', () => {
-      expect(() => guardMinimalNodeVersion('v26.8.0-alpha.0.0.0')).not.throws();
+    it('should reject a prerelease of the minimum version', () => {
+      expect(() => guardMinimalNodeVersion('v22.0.0-rc.1')).throws(
+        'Node.js version v22.0.0-rc.1 detected',
+      );
+    });
+    for (const version of [
+      'v22.0.1-rc.1',
+      'v26.8.0-alpha.0.0.0',
+      'v27.0.0-alpha.0.5.0',
+    ]) {
+      it(`should accept ${version} above the minimum version`, () => {
+        expect(() => guardMinimalNodeVersion(version)).not.throws();
+      });
+    }
+    it('should reject a malformed numeric prerelease identifier', () => {
+      expect(() => guardMinimalNodeVersion('v27.0.0-alpha.0.05.0')).throws(
+        'Node.js version v27.0.0-alpha.0.05.0 detected',
+      );
     });
   });
 
