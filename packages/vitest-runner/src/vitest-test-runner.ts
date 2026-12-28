@@ -71,6 +71,10 @@ interface RunFilter {
   testFiles?: string[];
 }
 
+type CancelReason = Parameters<Vitest['cancelCurrentRun']>[0];
+
+const BAIL_RACE_TEST_ID = 'stryker-vitest-bail-race';
+
 export class VitestTestRunner implements TestRunner {
   public static inject = [
     commonTokens.options,
@@ -78,6 +82,8 @@ export class VitestTestRunner implements TestRunner {
     'globalNamespace',
   ] as const;
   private ctx?: Vitest;
+  private trackedCtx?: Vitest;
+  private cancelReason?: CancelReason;
   private readonly options: VitestRunnerOptionsWithStrykerOptions;
   private localSetupFile = path.resolve(
     `./stryker-setup-${process.env.STRYKER_MUTATOR_WORKER ?? 0}.js`,
@@ -312,6 +318,8 @@ export class VitestTestRunner implements TestRunner {
         project.config.testNamePattern = undefined;
       });
     }
+    this.#trackCancelReason();
+    this.cancelReason = undefined;
     try {
       await this.ctx!.start(testFilesToRun);
     } catch (error) {
@@ -343,6 +351,18 @@ export class VitestTestRunner implements TestRunner {
         (file) =>
           `${file.filepath}: ${file.result?.errors?.map((error) => error.message).join('\n') || 'StrykerJS: Test file execution failed'}`,
       );
+    // Vitest's bail cancellation can stop the worker before its throttled failing test update reaches the main process.
+    if (this.#isBailCancelWithoutFailure(failure, fileErrors)) {
+      testResults.push({
+        id: BAIL_RACE_TEST_ID,
+        name: BAIL_RACE_TEST_ID,
+        status: TestStatus.Failed,
+        failureMessage:
+          'Vitest cancelled the run for a test failure (bail), but the failing test result was not received before the run ended.',
+        timeSpentMs: 0,
+      });
+      failure = true;
+    }
     if (
       !failure &&
       (fileErrors.length > 0 || this.ctx!.state.errorsSet.size > 0)
@@ -357,6 +377,37 @@ export class VitestTestRunner implements TestRunner {
       };
     }
     return { tests: testResults, status: DryRunStatus.Complete };
+  }
+
+  #trackCancelReason() {
+    const ctx = this.ctx;
+    if (
+      !ctx ||
+      this.trackedCtx === ctx ||
+      typeof ctx.cancelCurrentRun !== 'function'
+    ) {
+      return;
+    }
+    const originalCancel = ctx.cancelCurrentRun;
+    ctx.cancelCurrentRun = (reason: CancelReason) => {
+      this.cancelReason = reason;
+      return originalCancel.call(ctx, reason);
+    };
+    this.trackedCtx = ctx;
+  }
+
+  #isBailCancelWithoutFailure(failure: boolean, fileErrors: string[]): boolean {
+    const ctx = this.ctx;
+    return (
+      !this.options.disableBail &&
+      ctx !== undefined &&
+      'isCancelling' in ctx &&
+      ctx.isCancelling === true &&
+      this.cancelReason === 'test-failure' &&
+      !failure &&
+      fileErrors.length === 0 &&
+      ctx.state.errorsSet.size === 0
+    );
   }
 
   private setEnv() {
