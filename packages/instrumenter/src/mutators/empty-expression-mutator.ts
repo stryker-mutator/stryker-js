@@ -29,10 +29,12 @@ export const emptyExpressionMutator: NodeMutator = {
     }
 
     if (path.node.type === 'ExpressionStatement') {
-      if (
-        path.node.expression.type === 'CallExpression' &&
-        !isSuperCall(path.node.expression)
-      ) {
+      const expression = path.node.expression;
+      const call =
+        expression.type === 'AwaitExpression'
+          ? expression.argument
+          : expression;
+      if (call.type === 'CallExpression' && !isSuperCall(call)) {
         yield types.emptyStatement();
       }
     }
