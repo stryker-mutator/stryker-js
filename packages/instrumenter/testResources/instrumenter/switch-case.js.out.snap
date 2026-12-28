@@ -60,5 +60,39 @@ switch (foo) {
       console.log(stryMutAct_9fa48(\\"7\\") ? \\"\\" : (stryCov_9fa48(\\"7\\"), 'baz'));
       break;
     }
+}
+function sharedDeclaration(qux) {
+  if (stryMutAct_9fa48(\\"8\\")) {
+    {}
+  } else {
+    stryCov_9fa48(\\"8\\");
+    if (stryMutAct_9fa48(\\"9\\")) {
+      switch (qux) {
+        case 0:
+        case 1:
+          return shared;
+        case 2:
+          const local = 2;
+          return local;
+      }
+    } else {
+      stryCov_9fa48(\\"9\\");
+      switch (qux) {
+        case 0:
+          let shared = 1;
+        case 1:
+          if (stryMutAct_9fa48(\\"10\\")) {} else {
+            stryCov_9fa48(\\"10\\");
+            return shared;
+          }
+        case 2:
+          if (stryMutAct_9fa48(\\"11\\")) {} else {
+            stryCov_9fa48(\\"11\\");
+            const local = 2;
+            return local;
+          }
+      }
+    }
+  }
 }"
 `;
