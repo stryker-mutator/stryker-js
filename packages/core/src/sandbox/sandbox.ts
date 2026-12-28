@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 
 import type { execaCommand } from 'execa';
@@ -31,6 +32,11 @@ export class Sandbox implements Disposable {
    * The backup directory when running in --inPlace mode
    */
   private readonly backupDirectory: string = '';
+  /**
+   * The working directory with symlinks resolved, if it differs from the working directory.
+   * Test runners can report files under this path, for example on macOS where `os.tmpdir()` is a symlink.
+   */
+  private realWorkingDirectory: string | undefined;
 
   public static readonly inject = tokens(
     commonTokens.options,
@@ -72,6 +78,7 @@ export class Sandbox implements Disposable {
   }
 
   public async init(): Promise<void> {
+    await this.resolveRealWorkingDirectory();
     await this.fillSandbox();
     await this.runBuildCommand();
     await this.symlinkNodeModulesIfNeeded();
@@ -86,9 +93,33 @@ export class Sandbox implements Disposable {
   }
 
   public originalFileFor(sandboxFileName: string): string {
-    return path
-      .resolve(sandboxFileName)
-      .replace(path.resolve(this.workingDirectory), process.cwd());
+    const fileName = path.resolve(sandboxFileName);
+    const directories = [path.resolve(this.workingDirectory)];
+    if (this.realWorkingDirectory) {
+      directories.push(this.realWorkingDirectory);
+    }
+    for (const directory of directories) {
+      if (fileName === directory || fileName.startsWith(directory + path.sep)) {
+        return path.join(process.cwd(), fileName.substring(directory.length));
+      }
+    }
+    return fileName;
+  }
+
+  private async resolveRealWorkingDirectory(): Promise<void> {
+    try {
+      const realWorkingDirectory = await fs.promises.realpath(
+        this.workingDirectory,
+      );
+      if (realWorkingDirectory !== path.resolve(this.workingDirectory)) {
+        this.realWorkingDirectory = realWorkingDirectory;
+      }
+    } catch (error: unknown) {
+      this.log.debug(
+        `Could not resolve the real path of "${this.workingDirectory}".`,
+        error,
+      );
+    }
   }
 
   private async fillSandbox(): Promise<void> {

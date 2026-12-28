@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 
 import { npmRunPathEnv } from 'npm-run-path';
@@ -26,6 +27,7 @@ describe(Sandbox.name, () => {
   >;
   let moveDirectoryRecursiveStub: sinon.SinonStub;
   let fsTestDouble: FileSystemTestDouble;
+  let realpathStub: sinon.SinonStub;
   const SANDBOX_WORKING_DIR = path.join('.stryker-tmp', 'sandbox-123');
 
   beforeEach(() => {
@@ -46,6 +48,10 @@ describe(Sandbox.name, () => {
     );
     symlinkJunctionStub.resolves();
     findNodeModulesListStub.resolves(['node_modules']);
+    realpathStub = sinon.stub(fs.promises, 'realpath') as sinon.SinonStub;
+    realpathStub.callsFake((fileName: string) =>
+      Promise.resolve(path.resolve(fileName)),
+    );
   });
 
   function createSut(
@@ -363,6 +369,42 @@ describe(Sandbox.name, () => {
       await sut.init();
       const sandboxFile = path.join(SANDBOX_WORKING_DIR, 'src/foo.js');
       expect(sut.originalFileFor(sandboxFile)).eq(path.resolve('src/foo.js'));
+    });
+
+    it('should remap a file reported in the resolved sandbox directory to the original', async () => {
+      // On macOS, os.tmpdir() is a symlink, so test runners report files under /private/var/folders/...
+      const sandboxDir = path.resolve(SANDBOX_WORKING_DIR);
+      const root = path.parse(sandboxDir).root;
+      const realSandboxDir = path.join(
+        root,
+        'private',
+        sandboxDir.substring(root.length),
+      );
+      realpathStub.resolves(realSandboxDir);
+      const sut = createSut();
+      await sut.init();
+      const sandboxFile = path.join(realSandboxDir, 'src', 'foo.test.js');
+      expect(sut.originalFileFor(sandboxFile)).eq(
+        path.resolve('src', 'foo.test.js'),
+      );
+      expect(realpathStub).calledWith(SANDBOX_WORKING_DIR);
+    });
+
+    it('should still remap the file to the original when the real path cannot be resolved', async () => {
+      realpathStub.rejects(new Error('ENOENT'));
+      const sut = createSut();
+      await sut.init();
+      const sandboxFile = path.join(SANDBOX_WORKING_DIR, 'src', 'foo.js');
+      expect(sut.originalFileFor(sandboxFile)).eq(
+        path.resolve('src', 'foo.js'),
+      );
+    });
+
+    it('should leave a file outside of the sandbox directory unchanged', async () => {
+      const sut = createSut();
+      await sut.init();
+      const otherFile = path.resolve('other', 'foo.js');
+      expect(sut.originalFileFor(otherFile)).eq(otherFile);
     });
   });
 });
