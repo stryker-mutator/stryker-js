@@ -259,6 +259,47 @@ describe('VitestRunner integration', () => {
       }
     });
 
+    describe('task location', () => {
+      const locationFile = 'tests/location.spec.ts';
+      const locationTest = `${locationFile}#has a task location`;
+
+      beforeEach(async () => {
+        await fs.writeFile(
+          locationFile,
+          `import { it, expect } from 'vitest';
+it('has a task location', ({ task }) => expect(task.location).toBeDefined());
+`,
+        );
+        await sut.init();
+      });
+
+      it('should collect task locations in dry runs, but not in mutant runs', async () => {
+        const baseline = await sut.dryRun(factory.dryRunOptions());
+        assertions.expectCompleted(baseline);
+        expect(baseline.tests.find(({ id }) => id === locationTest))
+          .property('status')
+          .eq(TestStatus.Success);
+
+        const runWithoutLocation = await sut.mutantRun(
+          factory.mutantRunOptions({
+            sandboxFileName,
+            testFilter: [locationTest],
+          }),
+        );
+        assertions.expectKilled(runWithoutLocation);
+        expect(runWithoutLocation.killedBy).deep.eq([locationTest]);
+
+        const nextRun = await sut.dryRun(factory.dryRunOptions());
+        assertions.expectCompleted(nextRun);
+        expect(
+          nextRun.tests.find(({ id }) => id === locationTest),
+        ).deep.include({
+          status: TestStatus.Success,
+          startPosition: { line: 1, column: 0 },
+        });
+      });
+    });
+
     describe(VitestTestRunner.prototype.mutantRun.name, () => {
       it('should be able to kill a mutant', async () => {
         await sut.init();
@@ -487,6 +528,37 @@ describe('VitestRunner integration', () => {
       );
       assertions.expectKilled(runResult);
       expect(runResult.killedBy).deep.eq([barTestId]);
+    });
+
+    it('should collect task locations in dry runs of every project, but not in mutant runs', async () => {
+      options.disableBail = true;
+      const probeTestIds = await Promise.all(
+        ['foo', 'bar'].map(async (pkg) => {
+          const probeFile = `packages/${pkg}/src/location.spec.js`;
+          await fs.writeFile(
+            probeFile,
+            `import { it, expect } from 'vitest';
+it('has a task location', ({ task }) => expect(task.location).toBeDefined());
+`,
+          );
+          return `${probeFile}#has a task location`;
+        }),
+      );
+      await sut.init();
+
+      const runWithoutLocations = await sut.mutantRun(
+        factory.mutantRunOptions({ testFilter: probeTestIds }),
+      );
+      assertions.expectKilled(runWithoutLocations);
+      expect(runWithoutLocations.killedBy).have.members(probeTestIds);
+
+      const nextRun = await sut.dryRun(factory.dryRunOptions());
+      assertions.expectCompleted(nextRun);
+      for (const testId of [...probeTestIds, fooTestId, barTestId]) {
+        expect(nextRun.tests.find(({ id }) => id === testId)).property(
+          'startPosition',
+        ).not.undefined;
+      }
     });
   });
 

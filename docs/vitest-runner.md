@@ -71,7 +71,7 @@ The following options will be set by Stryker and cannot be overridden:
 ```javascript
 {
   coverage: { enabled: false },
-  includeTaskLocation: true,
+  includeTaskLocation: true, // dry run only
   maxWorkers: 1,
   watch: false,
   bail: options.disableBail ? 0 : 1,
@@ -87,8 +87,8 @@ As you can see, the vitest runner:
   This is done to boost performance.
 - Will **disable code coverage reporting**  
   This is done because StrykerJS uses it's own [coverage analysis](./configuration.md#coverageanalysis-string), which _is_ supported.
-- Will **report the location of each test**  
-  This is done so [incremental mode](./incremental.md) can tell which tests changed.
+- Will **report the location of each test** during the dry run  
+  This is done so [incremental mode](./incremental.md) can tell which tests changed. Mutant runs turn it off, because locations are expensive to compute.
 
 ## In-source testing
 
