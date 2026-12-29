@@ -74,6 +74,102 @@ describe('fileUtils', () => {
     });
   });
 
+  describe('findNodeModulesList', () => {
+    let tempRoot: string;
+
+    beforeEach(async () => {
+      tempRoot = await fsPromises.mkdtemp(
+        path.join(os.tmpdir(), 'stryker-find-node-modules-'),
+      );
+    });
+
+    afterEach(async () => {
+      await fsPromises.rm(tempRoot, { recursive: true, force: true });
+    });
+
+    it('should find symlinked node_modules at root and in subdirectories', async () => {
+      const sharedNodeModules = path.join(tempRoot, 'shared', 'node_modules');
+      const projectDir = path.join(tempRoot, 'project');
+      const nestedPackageDir = path.join(projectDir, 'packages', 'a');
+      await fsPromises.mkdir(sharedNodeModules, { recursive: true });
+      await fsPromises.mkdir(nestedPackageDir, { recursive: true });
+      await fsPromises.symlink(
+        sharedNodeModules,
+        path.join(projectDir, 'node_modules'),
+        'junction',
+      );
+      await fsPromises.symlink(
+        sharedNodeModules,
+        path.join(nestedPackageDir, 'node_modules'),
+        'junction',
+      );
+
+      const actual = await fileUtils.findNodeModulesList(projectDir);
+
+      expect(actual).to.have.members([
+        'node_modules',
+        path.join('packages', 'a', 'node_modules'),
+      ]);
+    });
+
+    it('should ignore broken node_modules symlinks and not traverse symlinked non-node_modules directories', async () => {
+      const projectDir = path.join(tempRoot, 'project');
+      await fsPromises.mkdir(projectDir, { recursive: true });
+      await fsPromises.symlink(
+        path.join(tempRoot, 'does-not-exist'),
+        path.join(projectDir, 'node_modules'),
+        'junction',
+      );
+      await fsPromises.symlink(
+        projectDir,
+        path.join(projectDir, 'self-loop'),
+        'junction',
+      );
+
+      const actual = await fileUtils.findNodeModulesList(projectDir);
+
+      expect(actual).deep.eq([]);
+    });
+
+    it('should allow symlinkJunction to link a symlinked node_modules into a sandbox', async () => {
+      const sharedPkgDir = path.join(
+        tempRoot,
+        'shared',
+        'node_modules',
+        'demo-pkg',
+      );
+      const projectDir = path.join(tempRoot, 'project');
+      const sandboxDir = path.join(projectDir, '.stryker-tmp', 'sandbox-1');
+      await fsPromises.mkdir(sharedPkgDir, { recursive: true });
+      await fsPromises.writeFile(
+        path.join(sharedPkgDir, 'index.js'),
+        'export const ok = true;\n',
+      );
+      await fsPromises.mkdir(sandboxDir, { recursive: true });
+      await fsPromises.symlink(
+        path.join(tempRoot, 'shared', 'node_modules'),
+        path.join(projectDir, 'node_modules'),
+        'junction',
+      );
+
+      const found = await fileUtils.findNodeModulesList(
+        projectDir,
+        '.stryker-tmp',
+      );
+      expect(found).deep.eq(['node_modules']);
+
+      await fileUtils.symlinkJunction(
+        path.join(projectDir, found[0]),
+        path.join(sandboxDir, found[0]),
+      );
+      const content = await fsPromises.readFile(
+        path.join(sandboxDir, 'node_modules', 'demo-pkg', 'index.js'),
+        'utf-8',
+      );
+      expect(content).eq('export const ok = true;\n');
+    });
+  });
+
   async function readDirRecursive(
     dir: string,
   ): Promise<Record<string, string>> {
