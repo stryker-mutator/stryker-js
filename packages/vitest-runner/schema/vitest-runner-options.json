@@ -29,6 +29,11 @@
           "type": "string",
           "enum": ["threads", "forks", "vmThreads", "vmForks"],
           "default": "threads"
+        },
+        "mutantTimeout": {
+          "description": "The `testTimeout` and `hookTimeout` in milliseconds for each mutant run. The dry run always uses the timeouts of the vitest config. Defaults to the timeouts of the vitest config",
+          "type": "number",
+          "exclusiveMinimum": 0
         }
       }
     }

@@ -521,6 +521,73 @@ describe('VitestRunner integration', () => {
     });
   });
 
+  describe('using a project with slow tests and hooks', () => {
+    const slowTest = 'tests/slow.spec.js#slow test should pass after 200ms';
+    const slowHook =
+      'tests/slow.spec.js#slow hook should pass after a beforeEach of 200ms';
+
+    beforeEach(async () => {
+      sandbox = new TempTestDirectorySandbox('slow-tests');
+      await sandbox.init();
+    });
+
+    function actMutantRun(testFilter: string[]) {
+      return sut.mutantRun(
+        factory.mutantRunOptions({
+          activeMutant: factory.mutant({ id: '1' }),
+          testFilter,
+        }),
+      );
+    }
+
+    it('should keep the configured timeouts in the dry run', async () => {
+      options.vitest.mutantTimeout = 50;
+      await sut.init();
+      const runResult = await sut.dryRun(factory.dryRunOptions());
+      assertions.expectCompleted(runResult);
+      assertions.expectTestResults(runResult, [
+        { id: slowTest, status: TestStatus.Success },
+        { id: slowHook, status: TestStatus.Success },
+      ]);
+    });
+
+    it('should kill the mutant when a test exceeds the mutantTimeout', async () => {
+      options.vitest.mutantTimeout = 50;
+      await sut.init();
+      const runResult = await actMutantRun([slowTest]);
+      assertions.expectKilled(runResult);
+      expect(runResult.killedBy).deep.eq([slowTest]);
+      expect(runResult.failureMessage).contains('timed out in 50ms');
+    });
+
+    it('should kill the mutant when a hook exceeds the mutantTimeout', async () => {
+      options.vitest.mutantTimeout = 50;
+      await sut.init();
+      const runResult = await actMutantRun([slowHook]);
+      assertions.expectKilled(runResult);
+      expect(runResult.failureMessage).contains('timed out in 50ms');
+    });
+
+    it('should restore the configured timeouts after a mutant run', async () => {
+      options.vitest.mutantTimeout = 50;
+      await sut.init();
+      await actMutantRun([slowTest]);
+      const runResult = await sut.dryRun(factory.dryRunOptions());
+      assertions.expectCompleted(runResult);
+      assertions.expectTestResults(runResult, [
+        { id: slowTest, status: TestStatus.Success },
+        { id: slowHook, status: TestStatus.Success },
+      ]);
+    });
+
+    it('should use the configured timeouts in a mutant run without a mutantTimeout', async () => {
+      await sut.init();
+      const runResult = await actMutantRun([slowTest, slowHook]);
+      assertions.expectSurvived(runResult);
+      expect(runResult.nrOfTests).eq(2);
+    });
+  });
+
   // See https://github.com/stryker-mutator/stryker-js/issues/4257
   describe('using a project using "--dir <path>"', () => {
     beforeEach(async () => {
