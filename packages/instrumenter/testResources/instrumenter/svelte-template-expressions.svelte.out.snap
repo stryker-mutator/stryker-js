@@ -103,7 +103,7 @@ $: count = stryMutAct_9fa48(\\"10\\") ? a - b : (stryCov_9fa48(\\"10\\"), a + b)
             <td>{athlete.sport}</td>
             <td>{athlete.name}</td>
             <td>{athlete.age}</td>
-            <td>{ofAge ? stryMutAct_9fa48(\\"29\\") ? \\"\\" : (stryCov_9fa48(\\"29\\"), \\"Yes\\") : stryMutAct_9fa48(\\"30\\") ? \\"\\" : (stryCov_9fa48(\\"30\\"), \\"No\\")}</td>
+            <td>{(stryMutAct_9fa48(\\"30\\") ? false : stryMutAct_9fa48(\\"29\\") ? true : (stryCov_9fa48(\\"29\\", \\"30\\"), ofAge)) ? stryMutAct_9fa48(\\"31\\") ? \\"\\" : (stryCov_9fa48(\\"31\\"), \\"Yes\\") : stryMutAct_9fa48(\\"32\\") ? \\"\\" : (stryCov_9fa48(\\"32\\"), \\"No\\")}</td>
         </tr>
         {/each}
     </table>
