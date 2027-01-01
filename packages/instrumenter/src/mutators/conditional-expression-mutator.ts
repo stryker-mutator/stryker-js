@@ -80,7 +80,7 @@ function isTestOfCondition(path: NodePath): boolean {
     return false;
   }
   return (
-    parentPath.isIfStatement() /*|| parentPath.isConditionalExpression()*/ &&
+    (parentPath.isIfStatement() || parentPath.isConditionalExpression()) &&
     parentPath.node.test === path.node
   );
 }

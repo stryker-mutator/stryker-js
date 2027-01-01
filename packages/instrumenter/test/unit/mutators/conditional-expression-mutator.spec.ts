@@ -18,6 +18,16 @@ describe(sut.name, () => {
     );
   });
 
+  it('should mutate the condition of a ternary operator', () => {
+    expectJSMutation(
+      sut,
+      'flag ? b : c',
+      { isExpressionContext: false },
+      'false ? b : c',
+      'true ? b : c',
+    );
+  });
+
   it('should mutate < and >', () => {
     expectJSMutation(
       sut,

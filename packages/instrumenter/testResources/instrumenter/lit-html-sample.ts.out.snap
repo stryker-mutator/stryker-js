@@ -200,13 +200,13 @@ export class MutationTestReportTotalsComponent extends LitElement {
       const progressBarStyle = stryMutAct_9fa48(\\"27\\") ? \`\` : (stryCov_9fa48(\\"27\\"), \`width: \${mutationScore}%\`);
       return stryMutAct_9fa48(\\"28\\") ? html\`\` : (stryCov_9fa48(\\"28\\"), html\` <tr title=\\"\${row.name}\\">
       <td style=\\"width: 32px;\\" class=\\"icon no-border-right\\">
-        \${row.file ? this.fileIcon : this.directoryIcon}
+        \${(stryMutAct_9fa48(\\"30\\") ? false : stryMutAct_9fa48(\\"29\\") ? true : (stryCov_9fa48(\\"29\\", \\"30\\"), row.file)) ? this.fileIcon : this.directoryIcon}
       </td>
       <td width=\\"\\" class=\\"no-border-left\\">
-        \${(stryMutAct_9fa48(\\"31\\") ? typeof path !== 'string' : stryMutAct_9fa48(\\"30\\") ? false : stryMutAct_9fa48(\\"29\\") ? true : (stryCov_9fa48(\\"29\\", \\"30\\", \\"31\\"), typeof path === (stryMutAct_9fa48(\\"32\\") ? \\"\\" : (stryCov_9fa48(\\"32\\"), 'string')))) ? stryMutAct_9fa48(\\"33\\") ? html\`\` : (stryCov_9fa48(\\"33\\"), html\`<a href=\\"\${toAbsoluteUrl(path)}\\">\${name}</a>\`) : stryMutAct_9fa48(\\"34\\") ? html\`\` : (stryCov_9fa48(\\"34\\"), html\`<span>\${row.name}</span>\`)}
+        \${(stryMutAct_9fa48(\\"33\\") ? typeof path !== 'string' : stryMutAct_9fa48(\\"32\\") ? false : stryMutAct_9fa48(\\"31\\") ? true : (stryCov_9fa48(\\"31\\", \\"32\\", \\"33\\"), typeof path === (stryMutAct_9fa48(\\"34\\") ? \\"\\" : (stryCov_9fa48(\\"34\\"), 'string')))) ? stryMutAct_9fa48(\\"35\\") ? html\`\` : (stryCov_9fa48(\\"35\\"), html\`<a href=\\"\${toAbsoluteUrl(path)}\\">\${name}</a>\`) : stryMutAct_9fa48(\\"36\\") ? html\`\` : (stryCov_9fa48(\\"36\\"), html\`<span>\${row.name}</span>\`)}
       </td>
       <td class=\\"no-border-right vertical-middle\\">
-        \${scoreIsPresent ? stryMutAct_9fa48(\\"35\\") ? html\`\` : (stryCov_9fa48(\\"35\\"), html\` <div class=\\"progress\\">
+        \${(stryMutAct_9fa48(\\"38\\") ? false : stryMutAct_9fa48(\\"37\\") ? true : (stryCov_9fa48(\\"37\\", \\"38\\"), scoreIsPresent)) ? stryMutAct_9fa48(\\"39\\") ? html\`\` : (stryCov_9fa48(\\"39\\"), html\` <div class=\\"progress\\">
                 <div
                   class=\\"progress-bar bg-\${coloringClass}\\"
                   role=\\"progressbar\\"
@@ -217,13 +217,13 @@ export class MutationTestReportTotalsComponent extends LitElement {
                 >
                   \${mutationScoreRounded}%
                 </div>
-              </div>\`) : stryMutAct_9fa48(\\"36\\") ? html\`\` : (stryCov_9fa48(\\"36\\"), html\` <span class=\\"font-weight-bold text-muted\\">N/A</span> \`)}
+              </div>\`) : stryMutAct_9fa48(\\"40\\") ? html\`\` : (stryCov_9fa48(\\"40\\"), html\` <span class=\\"font-weight-bold text-muted\\">N/A</span> \`)}
       </td>
       <td
         style=\\"width: 50px;\\"
         class=\\"no-border-left font-weight-bold text-center text-\${coloringClass}\\"
       >
-        \${scoreIsPresent ? mutationScoreRounded : undefined}
+        \${(stryMutAct_9fa48(\\"42\\") ? false : stryMutAct_9fa48(\\"41\\") ? true : (stryCov_9fa48(\\"41\\", \\"42\\"), scoreIsPresent)) ? mutationScoreRounded : undefined}
       </td>
       <td class=\\"text-center\\">\${row.metrics.killed}</td>
       <td class=\\"text-center\\">\${row.metrics.survived}</td>
@@ -239,44 +239,44 @@ export class MutationTestReportTotalsComponent extends LitElement {
     }
   }
   private determineColoringClass(mutationScore: number) {
-    if (stryMutAct_9fa48(\\"37\\")) {
+    if (stryMutAct_9fa48(\\"43\\")) {
       {}
     } else {
-      stryCov_9fa48(\\"37\\");
-      if (stryMutAct_9fa48(\\"40\\") ? !isNaN(mutationScore) || this.thresholds : stryMutAct_9fa48(\\"39\\") ? false : stryMutAct_9fa48(\\"38\\") ? true : (stryCov_9fa48(\\"38\\", \\"39\\", \\"40\\"), (stryMutAct_9fa48(\\"41\\") ? isNaN(mutationScore) : (stryCov_9fa48(\\"41\\"), !isNaN(mutationScore))) && this.thresholds)) {
-        if (stryMutAct_9fa48(\\"42\\")) {
+      stryCov_9fa48(\\"43\\");
+      if (stryMutAct_9fa48(\\"46\\") ? !isNaN(mutationScore) || this.thresholds : stryMutAct_9fa48(\\"45\\") ? false : stryMutAct_9fa48(\\"44\\") ? true : (stryCov_9fa48(\\"44\\", \\"45\\", \\"46\\"), (stryMutAct_9fa48(\\"47\\") ? isNaN(mutationScore) : (stryCov_9fa48(\\"47\\"), !isNaN(mutationScore))) && this.thresholds)) {
+        if (stryMutAct_9fa48(\\"48\\")) {
           {}
         } else {
-          stryCov_9fa48(\\"42\\");
-          if (stryMutAct_9fa48(\\"46\\") ? mutationScore >= this.thresholds.low : stryMutAct_9fa48(\\"45\\") ? mutationScore <= this.thresholds.low : stryMutAct_9fa48(\\"44\\") ? false : stryMutAct_9fa48(\\"43\\") ? true : (stryCov_9fa48(\\"43\\", \\"44\\", \\"45\\", \\"46\\"), mutationScore < this.thresholds.low)) {
-            if (stryMutAct_9fa48(\\"47\\")) {
-              {}
-            } else {
-              stryCov_9fa48(\\"47\\");
-              return stryMutAct_9fa48(\\"48\\") ? \\"\\" : (stryCov_9fa48(\\"48\\"), 'danger');
-            }
-          } else if (stryMutAct_9fa48(\\"52\\") ? mutationScore >= this.thresholds.high : stryMutAct_9fa48(\\"51\\") ? mutationScore <= this.thresholds.high : stryMutAct_9fa48(\\"50\\") ? false : stryMutAct_9fa48(\\"49\\") ? true : (stryCov_9fa48(\\"49\\", \\"50\\", \\"51\\", \\"52\\"), mutationScore < this.thresholds.high)) {
+          stryCov_9fa48(\\"48\\");
+          if (stryMutAct_9fa48(\\"52\\") ? mutationScore >= this.thresholds.low : stryMutAct_9fa48(\\"51\\") ? mutationScore <= this.thresholds.low : stryMutAct_9fa48(\\"50\\") ? false : stryMutAct_9fa48(\\"49\\") ? true : (stryCov_9fa48(\\"49\\", \\"50\\", \\"51\\", \\"52\\"), mutationScore < this.thresholds.low)) {
             if (stryMutAct_9fa48(\\"53\\")) {
               {}
             } else {
               stryCov_9fa48(\\"53\\");
-              return stryMutAct_9fa48(\\"54\\") ? \\"\\" : (stryCov_9fa48(\\"54\\"), 'warning');
+              return stryMutAct_9fa48(\\"54\\") ? \\"\\" : (stryCov_9fa48(\\"54\\"), 'danger');
             }
-          } else {
-            if (stryMutAct_9fa48(\\"55\\")) {
+          } else if (stryMutAct_9fa48(\\"58\\") ? mutationScore >= this.thresholds.high : stryMutAct_9fa48(\\"57\\") ? mutationScore <= this.thresholds.high : stryMutAct_9fa48(\\"56\\") ? false : stryMutAct_9fa48(\\"55\\") ? true : (stryCov_9fa48(\\"55\\", \\"56\\", \\"57\\", \\"58\\"), mutationScore < this.thresholds.high)) {
+            if (stryMutAct_9fa48(\\"59\\")) {
               {}
             } else {
-              stryCov_9fa48(\\"55\\");
-              return stryMutAct_9fa48(\\"56\\") ? \\"\\" : (stryCov_9fa48(\\"56\\"), 'success');
+              stryCov_9fa48(\\"59\\");
+              return stryMutAct_9fa48(\\"60\\") ? \\"\\" : (stryCov_9fa48(\\"60\\"), 'warning');
+            }
+          } else {
+            if (stryMutAct_9fa48(\\"61\\")) {
+              {}
+            } else {
+              stryCov_9fa48(\\"61\\");
+              return stryMutAct_9fa48(\\"62\\") ? \\"\\" : (stryCov_9fa48(\\"62\\"), 'success');
             }
           }
         }
       } else {
-        if (stryMutAct_9fa48(\\"57\\")) {
+        if (stryMutAct_9fa48(\\"63\\")) {
           {}
         } else {
-          stryCov_9fa48(\\"57\\");
-          return stryMutAct_9fa48(\\"58\\") ? \\"\\" : (stryCov_9fa48(\\"58\\"), 'default');
+          stryCov_9fa48(\\"63\\");
+          return stryMutAct_9fa48(\\"64\\") ? \\"\\" : (stryCov_9fa48(\\"64\\"), 'default');
         }
       }
     }
